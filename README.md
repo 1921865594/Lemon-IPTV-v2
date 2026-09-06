@@ -437,7 +437,7 @@ LeanbackActivity
 ### 1. 克隆项目
 
 ```bash
-git clone <你的 GitHub 仓库地址>
+git clone <https://github.com/1921865594/Lemon-IPTV-v2>
 cd <项目目录>
 ```
 
@@ -991,7 +991,7 @@ JDK 17 is recommended for the AGP 8.x development environment.
 ## 🚀 Build
 
 ```bash
-git clone <your GitHub repository URL>
+git clone <https://github.com/1921865594/Lemon-IPTV-v2>
 cd <project-directory>
 ./gradlew :app:assembleDebug
 ```
