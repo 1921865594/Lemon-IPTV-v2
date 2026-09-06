@@ -627,7 +627,7 @@ app/src/main/java/top/yogiczy/lemonlnch/
 ---
 
 ### 赞赏
-https://github.com/1921865594/Lemon-IPTV-v2/blob/main/mmexport1733804547365.png
+![赞赏](https://github.com/1921865594/Lemon-IPTV-v2/blob/main/mmexport1733804547365.png)
 
 ## ⚠️ 免责声明
 
