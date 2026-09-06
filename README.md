@@ -626,6 +626,9 @@ app/src/main/java/top/yogiczy/lemonlnch/
 
 ---
 
+### 赞赏
+
+
 ## ⚠️ 免责声明
 
 本项目仅提供 **IPTV 直播播放器及相关技术实现**，不对任何第三方直播源、频道内容、节目版权、服务器稳定性或播放链接的合法性作保证。
@@ -992,7 +995,7 @@ JDK 17 is recommended for the AGP 8.x development environment.
 
 ```bash
 git clone <https://github.com/1921865594/Lemon-IPTV-v2>
-cd <main>
+cd <ctory>
 ./gradlew :app:assembleDebug
 ```
 
