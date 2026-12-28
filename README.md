@@ -246,10 +246,10 @@ singleTask Activity 复用
 
 | 当前应用进程 | Release 附件名称必须以此结尾 |
 |---|---|
-| 64 位 ARM | `_arm64-v8a_release.apk` |
-| 32 位 ARM | `_armeabi-v7a_release.apk` |
+| 64 位 ARM | `-arm64-v8a-release.apk` |
+| 32 位 ARM | `-armeabi-v7a-release.apk` |
 
-例如，64 位应用会选择 `v1.2_arm64-v8a_release.apk`。Android 6.0 及以上优先使用 `Process.is64Bit()` 判断当前应用进程位数；Android 5.x 使用运行时架构信息和兼容回退判断。若最新 GitHub Release 中没有匹配当前 ABI 的附件，更新解析会报错，不会误下载另一种架构或 universal APK。
+例如，64 位应用会选择 `v1.2-arm64-v8a-release.apk`。Android 6.0 及以上优先使用 `Process.is64Bit()` 判断当前应用进程位数；Android 5.x 使用运行时架构信息和兼容回退判断。若最新 GitHub Release 中没有匹配当前 ABI 的附件，更新解析会报错，不会误下载另一种架构或 universal APK。
 
 **发布 Release 时请遵守附件命名规则：** 每个支持的架构分别上传一个 APK，并保留上述完整后缀。当前工程只构建 `arm64-v8a` 与 `armeabi-v7a`，不生成 universal APK，也不包含 x86 / x86_64 构建产物。
 
@@ -538,8 +538,8 @@ app/build/outputs/apk/release/
 构建系统同样只输出 `arm64-v8a` 和 `armeabi-v7a` 两种架构。上传到 GitHub Release 供应用内更新使用时，请分别重命名为带版本号且符合匹配规则的文件，例如：
 
 ```text
-v1.2_arm64-v8a_release.apk
-v1.2_armeabi-v7a_release.apk
+v1.2-arm64-v8a-release.apk
+v1.2-armeabi-v7a-release.apk
 ```
 
 ### 4. 配置 Release 签名
@@ -1038,10 +1038,10 @@ For GitHub releases, the parser identifies the ABI of the running ARM applicatio
 
 | Running app process | Required GitHub asset suffix |
 |---|---|
-| 64-bit ARM | `_arm64-v8a_release.apk` |
-| 32-bit ARM | `_armeabi-v7a_release.apk` |
+| 64-bit ARM | `-arm64-v8a-release.apk` |
+| 32-bit ARM | `-armeabi-v7a-release.apk` |
 
-For example, a 64-bit build selects `v1.2_arm64-v8a_release.apk`. Android 6.0+ uses `Process.is64Bit()`; Android 5.x uses runtime architecture information and compatibility fallbacks. If the latest GitHub release does not contain a matching APK, the parser fails explicitly instead of choosing another ABI or a universal APK.
+For example, a 64-bit build selects `v1.2-arm64-v8a-release.apk`. Android 6.0+ uses `Process.is64Bit()`; Android 5.x uses runtime architecture information and compatibility fallbacks. If the latest GitHub release does not contain a matching APK, the parser fails explicitly instead of choosing another ABI or a universal APK.
 
 Release maintainers must upload separately named ARM APKs using these suffixes. This project builds `arm64-v8a` and `armeabi-v7a` only; it does not produce universal, x86, or x86_64 APKs. The ABI selection is implemented by `GithubGitReleaseParser` and `GithubApkAssetMatcher`.
 
@@ -1209,8 +1209,8 @@ app/build/outputs/apk/debug/app-armeabi-v7a-debug.apk
 Release outputs are placed under `app/build/outputs/apk/release/`. The same two ARM ABIs are built. Before uploading APKs to GitHub Releases for in-app updates, name them with the required suffixes, for example:
 
 ```text
-v1.2_arm64-v8a_release.apk
-v1.2_armeabi-v7a_release.apk
+v1.2-arm64-v8a-release.apk
+v1.2-armeabi-v7a-release.apk
 ```
 
 ### 4. Release signing
