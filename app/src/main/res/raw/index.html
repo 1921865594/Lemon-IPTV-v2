@@ -1,0 +1,1331 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8"/>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <title>柠檬TV - 设置中心</title>
+    <link href="./index_css.css" rel="stylesheet"/>
+    <script src="./index_js.js"></script>
+    <script src="https://code.iconify.design/3/3.1.1/iconify.min.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        :root {
+            --lemon-yellow: #fddd0e;
+            --bg-dark: #0a0a0a;
+            --bg-sidebar: #18181b;
+            --bg-main: #09090b;
+            --border-color: rgba(255, 255, 255, 0.05);
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-dark);
+            color: #f5f5f5;
+            overflow: hidden;
+        }
+        
+        .hide-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .hide-scrollbar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .hide-scrollbar::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+        }
+        .hide-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .animate-fade-in {
+            animation: fadeIn 0.3s ease-out forwards;
+        }
+        
+        /* 布局容器 */
+        .app-container {
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+        
+        /* 左侧导航栏 */
+        .sidebar {
+            width: 280px;
+            background: var(--bg-sidebar);
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            transition: transform 0.3s ease;
+        }
+        
+        .sidebar-header {
+            padding: 24px 20px;
+            border-bottom: 1px solid var(--border-color);
+        }
+        
+        .logo-area {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .logo-icon {
+            width: 44px;
+            height: 44px;
+            background: var(--lemon-yellow);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            box-shadow: 0 4px 15px rgba(253, 221, 14, 0.25);
+        }
+        
+        .logo-text h1 {
+            font-size: 20px;
+            font-weight: 700;
+            color: white;
+            margin-bottom: 2px;
+        }
+        
+        .logo-text p {
+            font-size: 11px;
+            color: #71717a;
+        }
+        
+        .sidebar-nav {
+            flex: 1;
+            padding: 16px;
+            overflow-y: auto;
+        }
+        
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 16px;
+            margin-bottom: 8px;
+            border-radius: 12px;
+            color: #a1a1aa;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border: none;
+            background: transparent;
+            width: 100%;
+            font-size: 15px;
+            font-weight: 500;
+        }
+        
+        .nav-item:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+        
+        .nav-item.active {
+            background: var(--lemon-yellow);
+            color: #09090b;
+        }
+        
+        .nav-icon {
+            font-size: 22px;
+            width: 22px;
+            height: 22px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .sidebar-footer {
+            padding: 16px;
+            background: rgba(0, 0, 0, 0.3);
+            border-top: 1px solid var(--border-color);
+            text-align: center;
+        }
+        
+        .sidebar-footer p {
+            font-size: 12px;
+            color: #71717a;
+            font-style: italic;
+        }
+        
+        /* 主内容区 */
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: radial-gradient(circle at top right, rgba(253, 221, 14, 0.05), transparent 50%), var(--bg-main);
+            overflow: hidden;
+        }
+        
+        .main-header {
+            height: 64px;
+            padding: 0 32px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        
+        .header-tip {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+            color: #a1a1aa;
+        }
+        
+        .header-link {
+            font-size: 13px;
+            color: #71717a;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: color 0.2s;
+        }
+        
+        .header-link:hover {
+            color: var(--lemon-yellow);
+        }
+        
+        .content-scroll {
+            flex: 1;
+            overflow-y: auto;
+            padding: 32px;
+        }
+        
+        .content-inner {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        
+        /* 提示卡片 */
+        .alert-card {
+            background: rgba(253, 221, 14, 0.1);
+            border: 1px solid rgba(253, 221, 14, 0.2);
+            border-radius: 16px;
+            padding: 20px;
+            display: flex;
+            gap: 16px;
+            margin-bottom: 32px;
+            animation: fadeIn 0.3s ease-out;
+        }
+        
+        .alert-icon {
+            width: 40px;
+            height: 40px;
+            background: rgba(253, 221, 14, 0.2);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            font-size: 20px;
+        }
+        
+        .alert-content h3 {
+            color: var(--lemon-yellow);
+            font-size: 15px;
+            font-weight: 600;
+            margin-bottom: 6px;
+        }
+        
+        .alert-content p {
+            font-size: 13px;
+            color: rgba(253, 221, 14, 0.8);
+            line-height: 1.5;
+        }
+        
+        /* 设置区块 */
+        .section-container {
+            display: none;
+            animation: fadeIn 0.3s ease-out;
+        }
+        
+        .section-container.active {
+            display: block;
+        }
+        
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: end;
+            margin-bottom: 24px;
+        }
+        
+        .section-title h2 {
+            font-size: 28px;
+            font-weight: 700;
+            color: white;
+            margin-bottom: 6px;
+        }
+        
+        .section-title p {
+            font-size: 14px;
+            color: #a1a1aa;
+        }
+        
+        .section-tag {
+            padding: 6px 12px;
+            background: #27272a;
+            color: #a1a1aa;
+            border-radius: 8px;
+            font-size: 11px;
+            font-family: 'Courier New', monospace;
+            border: 1px solid var(--border-color);
+        }
+        
+        .settings-card {
+            background: rgba(39, 39, 42, 0.5);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 16px;
+        }
+        
+        .local-source-upload {
+            margin-top: 14px;
+            padding-top: 16px;
+            border-top: 1px solid rgba(255, 255, 255, 0.06);
+        }
+
+        .file-input-hidden {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .upload-file-button {
+            display: flex;
+            width: 100%;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            cursor: pointer;
+        }
+
+        .upload-hint {
+            margin-top: 10px;
+            font-size: 12px;
+            line-height: 1.5;
+            color: #71717a;
+        }
+
+        .upload-result {
+            margin-top: 10px;
+            padding: 10px 12px;
+            border-radius: 10px;
+            background: rgba(253, 221, 14, 0.08);
+            color: #d4d4d8;
+            font-size: 12px;
+        }
+
+        .upload-result.error {
+            background: rgba(239, 68, 68, 0.1);
+            color: #fca5a5;
+        }
+
+        .input-group {
+            margin-bottom: 16px;
+        }
+        
+        .input-group:last-child {
+            margin-bottom: 0;
+        }
+        
+        .input-label {
+            font-size: 11px;
+            font-weight: 600;
+            color: #a1a1aa;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 8px;
+            display: block;
+        }
+        
+        /* 输入框容器（支持清空按钮） */
+        .input-wrapper {
+            position: relative;
+        }
+        
+        .input-field,
+        .textarea-field {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 12px 16px;
+            color: white;
+            font-size: 14px;
+            outline: none;
+            transition: all 0.2s;
+            font-family: inherit;
+        }
+        
+        /* 带清空按钮的输入框 */
+        .input-field-with-clear {
+            padding-right: 44px;
+        }
+        
+        .textarea-field-with-clear {
+            padding-right: 44px;
+        }
+        
+        .clear-btn {
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 32px;
+            height: 32px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            color: #a1a1aa;
+            transition: all 0.2s;
+        }
+        
+        .clear-btn:hover {
+            background: rgba(253, 221, 14, 0.15);
+            border-color: rgba(253, 221, 14, 0.3);
+            color: var(--lemon-yellow);
+        }
+        
+        .textarea-clear-btn {
+            top: 12px;
+            transform: none;
+        }
+        
+        .textarea-field {
+            min-height: 80px;
+            resize: vertical;
+            font-family: 'Courier New', monospace;
+            line-height: 1.5;
+        }
+        
+        .input-field:focus,
+        .textarea-field:focus {
+            border-color: rgba(253, 221, 14, 0.5);
+            box-shadow: 0 0 0 3px rgba(253, 221, 14, 0.1);
+        }
+        
+        .input-field::placeholder,
+        .textarea-field::placeholder {
+            color: #52525b;
+        }
+        
+        .btn-primary {
+            width: 100%;
+            padding: 16px 24px;
+            background: var(--lemon-yellow);
+            color: #09090b;
+            border: none;
+            border-radius: 12px;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: all 0.2s;
+            margin-top: 16px;
+        }
+        
+        .btn-primary:hover {
+            background: #f5d40e;
+            transform: translateY(-1px);
+            box-shadow: 0 8px 20px rgba(253, 221, 14, 0.3);
+        }
+        
+        .btn-primary:active {
+            transform: translateY(0);
+        }
+        
+        /* 日志样式 */
+        .log-container {
+            background: #09090b;
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 24px;
+            max-height: 600px;
+            overflow-y: auto;
+        }
+        
+        .log-item {
+            padding: 16px;
+            background: rgba(39, 39, 42, 0.5);
+            border-radius: 12px;
+            margin-bottom: 12px;
+            border: 1px solid var(--border-color);
+        }
+        
+        .log-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        
+        .log-badges {
+            display: flex;
+            gap: 6px;
+        }
+        
+        .log-badge {
+            padding: 4px 10px;
+            background: rgba(253, 221, 14, 0.1);
+            color: var(--lemon-yellow);
+            border: 1px solid rgba(253, 221, 14, 0.2);
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+        
+        .log-time {
+            font-size: 12px;
+            color: #71717a;
+        }
+        
+        .log-message {
+            font-size: 14px;
+            color: white;
+            line-height: 1.5;
+        }
+        
+        .log-cause {
+            font-size: 12px;
+            color: #a1a1aa;
+            margin-top: 6px;
+        }
+        
+        /* 响应式设计 */
+        @media (max-width: 768px) {
+            .sidebar {
+                position: fixed;
+                left: 0;
+                top: 0;
+                height: 100vh;
+                z-index: 100;
+                transform: translateX(-100%);
+            }
+            
+            .sidebar.open {
+                transform: translateX(0);
+            }
+            
+            .main-content {
+                width: 100%;
+            }
+            
+            .content-scroll {
+                padding: 20px 16px;
+            }
+            
+            .main-header {
+                padding: 0 16px;
+            }
+            
+            .section-header {
+                flex-direction: column;
+                align-items: start;
+                gap: 12px;
+            }
+        }
+        
+        /* 移动端菜单按钮 */
+        .mobile-menu-btn {
+            display: none;
+            width: 40px;
+            height: 40px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 20px;
+        }
+        
+        @media (max-width: 768px) {
+            .mobile-menu-btn {
+                display: flex;
+            }
+        }
+        
+        /* Overlay */
+        .overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 99;
+        }
+        
+        .overlay.active {
+            display: block;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="app">
+        <van-config-provider theme="dark">
+            <template v-if="settings">
+                <div class="app-container">
+                    <!-- 遮罩层（移动端） -->
+                    <div class="overlay" :class="{ active: sidebarOpen }" @click="sidebarOpen = false"></div>
+                    
+                    <!-- 左侧导航栏 -->
+                    <aside class="sidebar hide-scrollbar" :class="{ open: sidebarOpen }">
+                        <div class="sidebar-header">
+                            <div class="logo-area">
+                                <div class="logo-icon">
+                                    <span class="iconify" data-icon="material-symbols:tv-rounded" style="color: #09090b;"></span>
+                                </div>
+                                <div class="logo-text">
+                                    <h1>{{ settings.appTitle }}</h1>
+                                    <p>{{ settings.appRepo }}</p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <nav class="sidebar-nav hide-scrollbar">
+                            <button 
+                                class="nav-item" 
+                                :class="{ active: activeSection === 'source' }"
+                                @click="switchSection('source')"
+                            >
+                                <span class="iconify nav-icon" data-icon="material-symbols:settings-input-antenna"></span>
+                                <span>自定义直播源</span>
+                            </button>
+                            
+                            <button 
+                                class="nav-item" 
+                                :class="{ active: activeSection === 'epg' }"
+                                @click="switchSection('epg')"
+                            >
+                                <span class="iconify nav-icon" data-icon="material-symbols:calendar-month-outline"></span>
+                                <span>自定义节目单</span>
+                            </button>
+                            
+                            <button 
+                                class="nav-item" 
+                                :class="{ active: activeSection === 'player' }"
+                                @click="switchSection('player')"
+                            >
+                                <span class="iconify nav-icon" data-icon="material-symbols:play-circle-outline"></span>
+                                <span>播放器设置</span>
+                            </button>
+                            
+                            <button 
+                                class="nav-item" 
+                                :class="{ active: activeSection === 'proxy' }"
+                                @click="switchSection('proxy')"
+                            >
+                                <span class="iconify nav-icon" data-icon="material-symbols:speed-outline"></span>
+                                <span>GitHub 加速器</span>
+                            </button>
+                            
+                            <button 
+                                class="nav-item" 
+                                :class="{ active: activeSection === 'debug' }"
+                                @click="switchSection('debug')"
+                            >
+                                <span class="iconify nav-icon" data-icon="material-symbols:bug-report-outline"></span>
+                                <span>调试功能</span>
+                            </button>
+                            
+                            <button 
+                                class="nav-item" 
+                                :class="{ active: activeSection === 'log' }"
+                                @click="switchSection('log')"
+                            >
+                                <span class="iconify nav-icon" data-icon="material-symbols:list-alt-outline"></span>
+                                <span>运行日志</span>
+                            </button>
+                        </nav>
+                        
+                        <div class="sidebar-footer">
+                            <p style="display: flex; align-items: center; justify-content: center; gap: 6px;">
+                                <span class="iconify" data-icon="material-symbols:database-outline" style="font-size: 14px;"></span>
+                                <span>系统配置就绪</span>
+                            </p>
+                        </div>
+                    </aside>
+                    
+                    <!-- 右侧主内容区 -->
+                    <main class="main-content">
+                        <header class="main-header">
+                            <div style="display: flex; align-items: center; gap: 16px;">
+                                <button class="mobile-menu-btn" @click="sidebarOpen = !sidebarOpen">
+                                    <span class="iconify" data-icon="material-symbols:menu-rounded"></span>
+                                </button>
+                                <div class="header-tip">
+                                    <span class="iconify" data-icon="material-symbols:info-outline" style="color: var(--lemon-yellow);"></span>
+                                    <span>修改后需重启应用才能生效</span>
+                                </div>
+                            </div>
+                            <a class="header-link" href="https://github.com/1921865594/Lemon-IPTV-v2" target="_blank">
+                                <span class="iconify" data-icon="mdi:github"></span>
+                                <span>访问GitHub</span>
+                            </a>
+                        </header>
+                        
+                        <div class="content-scroll hide-scrollbar">
+                            <div class="content-inner">
+                                <!-- 重要提示 -->
+                                <div class="alert-card">
+                                    <div class="alert-icon">
+                                        <span class="iconify" data-icon="material-symbols:warning-rounded" style="color: var(--lemon-yellow); font-size: 24px;"></span>
+                                    </div>
+                                    <div class="alert-content">
+                                        <h3>重要提示</h3>
+                                        <p>修改之前请先关闭应用设置界面，否则会有冲突。所有更改将在下次启动时应用。</p>
+                                    </div>
+                                </div>
+                                
+                                <!-- 自定义直播源 -->
+                                <section class="section-container" :class="{ active: activeSection === 'source' }">
+                                    <div class="section-header">
+                                        <div class="section-title">
+                                            <h2>自定义直播源</h2>
+                                            <p>支持 M3U / TVBox 在线链接，也支持上传本地 .m3u / .txt 直播源文件</p>
+                                        </div>
+                                        <span class="section-tag">TYPE: M3U/TXT/TVBOX</span>
+                                    </div>
+                                    
+                                    <div class="settings-card">
+                                        <div class="input-group">
+                                            <label class="input-label">源名称</label>
+                                            <div class="input-wrapper">
+                                                <input 
+                                                    v-model="customSourceName" 
+                                                    type="text" 
+                                                    class="input-field input-field-with-clear"
+                                                    placeholder="例如：IPTV高清源"
+                                                />
+                                                <button 
+                                                    v-if="customSourceName" 
+                                                    class="clear-btn" 
+                                                    @click="customSourceName = ''"
+                                                >
+                                                    <span class="iconify" data-icon="material-symbols:close-rounded" style="font-size: 18px;"></span>
+                                                </button>
+                                            </div>
+                                        </div>
+                                        
+                                        <div class="input-group">
+                                            <label class="input-label">源地址 (URL)</label>
+                                            <div class="input-wrapper">
+                                                <textarea 
+                                                    v-model="customSourceUrl" 
+                                                    class="textarea-field textarea-field-with-clear"
+                                                    rows="3"
+                                                    placeholder="直播源地址（置为空时将恢复默认）"
+                                                ></textarea>
+                                                <button 
+                                                    v-if="customSourceUrl" 
+                                                    class="clear-btn textarea-clear-btn" 
+                                                    @click="customSourceUrl = ''"
+                                                >
+                                                    <span class="iconify" data-icon="material-symbols:close-rounded" style="font-size: 18px;"></span>
+                                                </button>
+                                            </div>
+                                        </div>
+                                        
+                                        <button 
+                                            type="button"
+                                            class="btn-primary" 
+                                            @click.prevent.stop="pushCustomSource()"
+                                        >
+                                            <span class="iconify" data-icon="material-symbols:send-rounded"></span>
+                                            <span>推送链接至应用</span>
+                                        </button>
+
+                                        <div class="local-source-upload">
+                                            <input
+                                                ref="iptvFileInput"
+                                                id="iptvFileInput"
+                                                class="file-input-hidden"
+                                                type="file"
+                                                accept=".m3u,.m3u8,.txt,text/plain,application/x-mpegURL,application/vnd.apple.mpegurl"
+                                                @change="iptvFileSelected"
+                                            />
+                                            <button
+                                                type="button"
+                                                class="btn-primary upload-file-button"
+                                                @click.prevent.stop="openIptvFilePicker"
+                                            >
+                                                <span class="iconify" data-icon="material-symbols:upload-file-rounded"></span>
+                                                <span>选择本地文件</span>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                class="btn-primary upload-file-button"
+                                                style="margin-top:10px"
+                                                :disabled="!iptvStagedSourceUrl || iptvUploadBusy"
+                                                @click.prevent.stop="pushLocalIptvSource()"
+                                            >
+                                                <span class="iconify" data-icon="material-symbols:send-rounded"></span>
+                                                <span>{{ iptvUploadBusy ? '正在推送...' : '推送本地直播源到应用' }}</span>
+                                            </button>
+                                            <p class="upload-hint">① 选择本地文件；② 等待自动解析并编辑“源名称”；③ 点击“推送本地直播源到应用”</p>
+                                            <div v-if="iptvUploadResult" class="upload-result" :class="{ error: iptvUploadResult.error }">
+                                                <span>{{ iptvUploadResult.message }}</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </section>
+                                
+                                <!-- 自定义节目单 -->
+                                <section class="section-container" :class="{ active: activeSection === 'epg' }">
+                                    <div class="section-header">
+                                        <div class="section-title">
+                                            <h2>自定义节目单</h2>
+                                            <p>支持 xml、xml.gz 格式，实时查看节目预告</p>
+                                        </div>
+                                        <span class="section-tag">TYPE: XML</span>
+                                    </div>
+                                    
+                                    <div class="settings-card">
+                                        <div class="input-group">
+                                            <label class="input-label">节目单标识</label>
+                                            <input 
+                                                v-model="settings.epgXmlUrlName" 
+                                                type="text" 
+                                                class="input-field"
+                                                placeholder="例如：官方EPG"
+                                            />
+                                        </div>
+                                        
+                                        <div class="input-group">
+                                            <label class="input-label">XML 链接地址</label>
+                                            <input 
+                                                v-model="settings.epgXmlUrl" 
+                                                type="text" 
+                                                class="input-field"
+                                                placeholder="节目单地址（置为空时将恢复默认）"
+                                            />
+                                        </div>
+                                        
+                                        <button 
+                                            class="btn-primary" 
+                                            @click="settings.epgXmlCachedAt = 0; settings.epgCachedHash = 0; confirmSettings()"
+                                        >
+                                            <span class="iconify" data-icon="material-symbols:cloud-upload-rounded"></span>
+                                            <span>同步节目单数据</span>
+                                        </button>
+                                    </div>
+                                </section>
+                                
+                                <!-- 播放器设置 -->
+                                <section class="section-container" :class="{ active: activeSection === 'player' }">
+                                    <div class="section-header">
+                                        <div class="section-title">
+                                            <h2>播放器设置</h2>
+                                            <p>自定义 User-Agent 以适配特殊的直播服务器验证请求</p>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="settings-card">
+                                        <div class="input-group">
+                                            <label class="input-label">User-Agent</label>
+                                            <input 
+                                                v-model="settings.videoPlayerUserAgent" 
+                                                type="text" 
+                                                class="input-field"
+                                                placeholder="User-Agent（置为空时将恢复默认）"
+                                            />
+                                        </div>
+                                        
+                                        <button 
+                                            class="btn-primary" 
+                                            @click="confirmSettings()"
+                                        >
+                                            <span class="iconify" data-icon="material-symbols:save-rounded"></span>
+                                            <span>保存播放器配置</span>
+                                        </button>
+                                    </div>
+                                </section>
+
+                                <!-- GitHub 加速器 -->
+                                <section class="section-container" :class="{ active: activeSection === 'proxy' }">
+                                    <div class="section-header">
+                                        <div class="section-title">
+                                            <h2>GitHub 加速器</h2>
+                                            <p>用电视本机网络测速后选择最优；也可手动填写自定义地址</p>
+                                        </div>
+                                        <span class="section-tag">TYPE: PROXY</span>
+                                    </div>
+                                    
+                                    <div class="settings-card">
+                                        <label style="display: flex; align-items: center; gap: 12px; margin-bottom: 18px; cursor: pointer;">
+                                            <input type="checkbox" v-model="settings.githubProxyEnabled" style="width: 18px; height: 18px;" />
+                                            <span style="font-size: 15px;">启用加速器</span>
+                                        </label>
+                                        <p style="margin: -8px 0 16px; color: rgba(255,255,255,0.55); font-size: 13px; line-height: 1.5;">
+                                            关闭后，用户添加的直播源按原链接拉取，不再替换成下面选中的加速器。链接里已经带了加速器时请关闭。
+                                        </p>
+                                        <div class="input-group">
+                                            <label class="input-label">推荐加速器（点选后可保存）</label>
+                                            <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 8px;">
+                                                <label
+                                                    v-for="item in proxyOptions"
+                                                    :key="item.proxy"
+                                                    style="display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 12px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); cursor: pointer;"
+                                                    :style="settings.githubProxy === item.proxy ? 'border-color: var(--lemon-yellow); background: rgba(253,221,14,0.08);' : ''"
+                                                >
+                                                    <input type="radio" :value="item.proxy" v-model="settings.githubProxy" />
+                                                    <div style="flex: 1; min-width: 0;">
+                                                        <div style="font-size: 14px; word-break: break-all;">{{ item.proxy }}</div>
+                                                        <div style="font-size: 12px; color: rgba(255,255,255,0.55); margin-top: 4px;">
+                                                            <span v-if="item.ms >= 0" style="color: #4ade80;">可用 · {{ item.ms }} ms</span>
+                                                            <span v-else-if="item.error" style="color: #f87171;">失败 · {{ item.error }}</span>
+                                                            <span v-else>未测速</span>
+                                                            <span v-if="item.best" style="margin-left: 8px; color: var(--lemon-yellow);">最优</span>
+                                                        </div>
+                                                    </div>
+                                                </label>
+                                            </div>
+                                        </div>
+
+                                        <div class="input-group" style="margin-top: 8px;">
+                                            <label class="input-label">自定义加速器地址</label>
+                                            <input 
+                                                v-model="settings.githubProxy" 
+                                                type="text" 
+                                                class="input-field"
+                                                placeholder="例如：https://ghfast.top/"
+                                            />
+                                        </div>
+                                        <p style="margin: -8px 0 16px; color: rgba(255,255,255,0.55); font-size: 13px; line-height: 1.5;">
+                                            默认：https://ghproxy.net/ ；另推荐 <a href="https://ghfast.top/" target="_blank" style="color: var(--lemon-yellow);">https://ghfast.top/</a>。
+                                            测速走电视本机网络。留空保存将恢复默认；修改后需重启应用生效。
+                                        </p>
+
+                                        <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+                                            <button 
+                                                class="btn-primary" 
+                                                style="background: transparent; border: 1px solid var(--lemon-yellow); color: var(--lemon-yellow);"
+                                                :disabled="proxyTesting"
+                                                @click="testProxies()"
+                                            >
+                                                <span class="iconify" data-icon="material-symbols:speed-outline"></span>
+                                                <span>{{ proxyTesting ? '测速中...' : '一键测速' }}</span>
+                                            </button>
+                                            <button 
+                                                class="btn-primary" 
+                                                @click="confirmSettings()"
+                                            >
+                                                <span class="iconify" data-icon="material-symbols:save-rounded"></span>
+                                                <span>保存加速器配置</span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </section>
+                                
+                                <!-- 调试功能 -->
+                                <section class="section-container" :class="{ active: activeSection === 'debug' }">
+                                    <div class="section-header">
+                                        <div class="section-title">
+                                            <h2>调试功能</h2>
+                                            <p>将本地应用文件直接推送到电视端进行更新或测试</p>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="settings-card">
+                                        <van-uploader 
+                                            :after-read="uploaderAfterRead" 
+                                            accept=".apk"
+                                            style="width: 100%;"
+                                        >
+                                            <button class="btn-primary">
+                                                <span class="iconify" data-icon="material-symbols:upload-file-rounded"></span>
+                                                <span>选择 APK 文件</span>
+                                            </button>
+                                        </van-uploader>
+                                    </div>
+                                </section>
+                                
+                                <!-- 运行日志 -->
+                                <section class="section-container" :class="{ active: activeSection === 'log' }">
+                                    <div class="section-header">
+                                        <div class="section-title">
+                                            <h2>运行日志</h2>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="log-container hide-scrollbar">
+                                        <div v-for="item in settings.logHistory" :key="item.time" class="log-item">
+                                            <div class="log-header">
+                                                <div class="log-badges">
+                                                    <span class="log-badge">{{ item.tag }}</span>
+                                                    <span class="log-badge">{{ item.level }}</span>
+                                                </div>
+                                                <span class="log-time">{{ dayjs(item.time).format('HH:mm:ss') }}</span>
+                                            </div>
+                                            <div class="log-message">{{ item.message }}</div>
+                                            <div v-if="item.cause" class="log-cause">{{ item.cause }}</div>
+                                        </div>
+                                    </div>
+                                </section>
+                            </div>
+                        </div>
+                    </main>
+                </div>
+            </template>
+            
+            <van-empty image="network" v-else />
+        </van-config-provider>
+    </div>
+
+    <script>
+        const { createApp, ref, onMounted } = Vue
+        const baseUrl = ""
+
+        async function requestApi(url, config) {
+            const resp = await fetch(`${baseUrl}${url}`, config)
+            if (resp.status !== 200) {
+                throw new Error(`请求失败：${resp.status}`)
+            }
+            return resp
+        }
+
+        dayjs.locale('zh-cn')
+        dayjs.extend(dayjs_plugin_relativeTime)
+
+        createApp({
+            setup() {
+                const activeSection = ref('source')
+                const sidebarOpen = ref(false)
+                const settings = ref()
+                
+                // 自定义源输入框（默认为空）
+                const customSourceName = ref('')
+                const customSourceUrl = ref('')
+                // 本地 M3U/TXT 上传状态：先解析暂存，用户确认源名称后再推送启用。
+                const iptvUploadResult = ref(null)
+                const iptvStagedSourceUrl = ref('')
+                const iptvStagedGroupCount = ref(0)
+                const iptvStagedChannelCount = ref(0)
+                const iptvUploadBusy = ref(false)
+                const proxyTesting = ref(false)
+                const proxyTestMap = ref({})
+                
+                const proxyOptions = Vue.computed(() => {
+                    const s = settings.value || {}
+                    const list = Array.isArray(s.githubProxyCandidates) ? [...s.githubProxyCandidates] : [
+                        'https://ghproxy.net/',
+                        'https://ghfast.top/',
+                    ]
+                    const current = (s.githubProxy || '').trim()
+                    if (current && !list.some(p => p === current)) list.push(current)
+
+                    let bestProxy = ''
+                    let bestMs = Number.POSITIVE_INFINITY
+                    for (const p of list) {
+                        const r = proxyTestMap.value[p]
+                        if (r && r.ok && typeof r.ms === 'number' && r.ms >= 0 && r.ms < bestMs) {
+                            bestMs = r.ms
+                            bestProxy = p
+                        }
+                    }
+
+                    return list.map(proxy => {
+                        const r = proxyTestMap.value[proxy] || {}
+                        return {
+                            proxy,
+                            ok: !!r.ok,
+                            ms: typeof r.ms === 'number' ? r.ms : -1,
+                            error: r.error || '',
+                            best: proxy === bestProxy,
+                        }
+                    })
+                })
+                
+                function switchSection(section) {
+                    activeSection.value = section
+                    sidebarOpen.value = false
+                }
+
+                async function testProxies() {
+                    try {
+                        proxyTesting.value = true
+                        vant.showLoadingToast({ message: '电视测速中...', forbidClick: true, duration: 0 })
+                        const candidates = (settings.value?.githubProxyCandidates || [
+                            'https://ghproxy.net/',
+                            'https://ghfast.top/',
+                        ]).slice()
+                        const current = (settings.value?.githubProxy || '').trim()
+                        if (current && !candidates.includes(current)) candidates.push(current)
+
+                        const resp = await requestApi('/api/proxy/test', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ proxies: candidates }),
+                        })
+                        const data = await resp.json()
+                        const map = {}
+                        ;(data.results || []).forEach(r => {
+                            map[r.proxy] = r
+                        })
+                        proxyTestMap.value = map
+
+                        const best = (data.results || []).find(r => r.ok)
+                        if (best) {
+                            settings.value.githubProxy = best.proxy
+                            vant.closeToast()
+                            vant.showSuccessToast(`最优：${best.ms}ms，已选中`)
+                        } else {
+                            vant.closeToast()
+                            const firstErr = (data.results || []).find(r => r.error)?.error
+                            vant.showFailToast(firstErr ? `全部失败：${firstErr}` : '全部测速失败，请检查网络或换地址')
+                        }
+                    } catch (e) {
+                        vant.closeToast()
+                        vant.showFailToast(e?.message || '测速失败')
+                        console.error(e)
+                    } finally {
+                        proxyTesting.value = false
+                    }
+                }
+                
+                // 推送自定义源
+                async function pushCustomSource() {
+                    try {
+                        vant.showLoadingToast({ message: '加载中...', forbidClick: true, duration: 0 })
+                        
+                        // 将自定义数据写入 settings
+                        settings.value.iptvSourceName = customSourceName.value
+                        settings.value.iptvSourceUrl = customSourceUrl.value
+                        settings.value.iptvSourceCachedAt = 0
+                        
+                        await requestApi('/api/settings', {
+                            method: "POST",
+                            body: JSON.stringify({ ...settings.value, logHistory: undefined }),
+                            headers: { 'Content-Type': 'application/json' }
+                        })
+                        await refreshSettings()
+                        vant.closeToast()
+                        vant.showSuccessToast('设置已保存')
+                    } catch (e) {
+                        vant.showFailToast('无法修改设置')
+                        console.error(e)
+                        refreshSettings()
+                    }
+                }
+
+                async function confirmSettings() {
+                    try {
+                        vant.showLoadingToast({ message: '加载中...', forbidClick: true, duration: 0 })
+                        await requestApi('/api/settings', {
+                            method: "POST",
+                            body: JSON.stringify({ ...settings.value, logHistory: undefined }),
+                            headers: { 'Content-Type': 'application/json' }
+                        })
+                        await refreshSettings()
+                        vant.closeToast()
+                        vant.showSuccessToast('设置已保存')
+                    } catch (e) {
+                        vant.showFailToast('无法修改设置')
+                        console.error(e)
+                        refreshSettings()
+                    }
+                }
+                
+                async function refreshSettings() {
+                    try {
+                        vant.showLoadingToast({ message: '加载中...', forbidClick: true, duration: 0 })
+                        settings.value = await (await requestApi('/api/settings')).json()
+                        settings.value.logHistory = settings.value.logHistory.reverse()
+                        vant.closeToast()
+                    } catch (e) {
+                        vant.showFailToast('无法获取设置')
+                        console.error(e)
+                    }
+                }
+
+                function openIptvFilePicker(event) {
+                    if (event) event.preventDefault()
+                    if (iptvUploadBusy.value) return
+                    const input = document.getElementById('iptvFileInput')
+                    if (input) input.click()
+                }
+
+                async function iptvFileSelected(event) {
+                    const input = event?.target
+                    const file = input?.files?.[0]
+                    if (!file) return
+
+                    iptvUploadResult.value = null
+                    iptvStagedSourceUrl.value = ''
+                    const lowerName = (file.name || '').toLowerCase()
+                    if (!/\.(m3u|m3u8|txt)$/.test(lowerName)) {
+                        iptvUploadResult.value = { error: true, message: '请选择 .m3u 或 .txt 文件' }
+                        input.value = ''
+                        return
+                    }
+                    if (file.size <= 0) {
+                        iptvUploadResult.value = { error: true, message: '直播源文件为空' }
+                        input.value = ''
+                        return
+                    }
+                    if (file.size > 20 * 1024 * 1024) {
+                        iptvUploadResult.value = { error: true, message: '直播源文件不能超过 20 MB' }
+                        input.value = ''
+                        return
+                    }
+
+                    let scrollTop = 0
+                    try {
+                        scrollTop = document.scrollingElement ? document.scrollingElement.scrollTop : window.scrollY
+                        iptvUploadBusy.value = true
+                        vant.showLoadingToast({ message: '正在上传并解析直播源...', forbidClick: true, duration: 0 })
+                        const formData = new FormData()
+                        formData.append('originalName', file.name || 'iptv.txt')
+                        formData.append('file', file, file.name)
+                        const response = await requestApi('/api/upload/iptv', { method: 'POST', body: formData })
+                        const result = await response.json()
+                        if (!response.ok || !result.success) throw new Error(result.message || '直播源解析失败')
+
+                        iptvStagedSourceUrl.value = result.sourceUrl || ''
+                        iptvStagedGroupCount.value = result.groupCount || 0
+                        iptvStagedChannelCount.value = result.channelCount || 0
+                        const stem = (file.name || '本地直播源').replace(/\.(m3u8?|txt)$/i, '')
+                        customSourceName.value = stem || '本地直播源'
+                        iptvUploadResult.value = {
+                            error: false,
+                            message: `解析成功：${result.groupCount || 0} 个分组，${result.channelCount || 0} 个频道。请确认源名称后点击“推送本地直播源到应用”。`
+                        }
+                        vant.closeToast()
+                    } catch (e) {
+                        vant.closeToast()
+                        iptvUploadResult.value = { error: true, message: e?.message || '导入直播源失败，请检查文件格式' }
+                        vant.showFailToast('直播源解析失败')
+                        console.error(e)
+                    } finally {
+                        iptvUploadBusy.value = false
+                        input.value = ''
+                        requestAnimationFrame(() => {
+                            if (document.scrollingElement) document.scrollingElement.scrollTop = scrollTop || 0
+                            window.scrollTo(0, scrollTop || 0)
+                        })
+                    }
+                }
+
+                async function pushLocalIptvSource() {
+                    if (!iptvStagedSourceUrl.value) {
+                        vant.showFailToast('请先选择并解析本地文件')
+                        return
+                    }
+                    const name = (customSourceName.value || '').trim()
+                    if (!name) {
+                        vant.showFailToast('请先填写源名称')
+                        return
+                    }
+                    try {
+                        iptvUploadBusy.value = true
+                        vant.showLoadingToast({ message: '正在推送本地直播源...', forbidClick: true, duration: 0 })
+                        const response = await requestApi('/api/settings', {
+                            method: 'POST',
+                            body: JSON.stringify({
+                                iptvSourceUrl: iptvStagedSourceUrl.value,
+                                iptvSourceName: name,
+                                activateIptvSource: true,
+                            }),
+                            headers: { 'Content-Type': 'application/json' },
+                        })
+                        const pushResult = await response.text()
+                        if (pushResult.trim() !== 'success') {
+                            throw new Error(pushResult || '服务器未确认本地直播源推送')
+                        }
+
+                        if (settings.value) {
+                            settings.value.iptvSourceUrl = iptvStagedSourceUrl.value
+                            settings.value.iptvSourceName = name
+                            settings.value.iptvSourceCachedAt = 0
+                        }
+                        iptvUploadResult.value = {
+                            error: false,
+                            message: `推送成功：${name}；已解析 ${iptvStagedGroupCount.value} 个分组、${iptvStagedChannelCount.value} 个频道，电视端已开始加载。`
+                        }
+                        vant.closeToast()
+                        vant.showSuccessToast('本地直播源已推送')
+                    } catch (e) {
+                        vant.closeToast()
+                        iptvUploadResult.value = { error: true, message: e?.message || '推送失败' }
+                        vant.showFailToast('推送失败')
+                        console.error(e)
+                    } finally {
+                        iptvUploadBusy.value = false
+                    }
+                }
+
+                async function uploaderAfterRead(file) {
+                    try {
+                        vant.showLoadingToast({ message: '上传中...', forbidClick: true, duration: 0 })
+                        const formData = new FormData()
+                        formData.append('filename', file.file)
+                        await requestApi('/api/upload/apk', { method: "POST", body: formData })
+                        vant.showSuccessToast('上传成功')
+                    } catch (e) {
+                        vant.showFailToast('上传apk失败')
+                        console.error(e)
+                    }
+                }
+
+                onMounted(async () => {
+                    await refreshSettings()
+                })
+
+                return {
+                    dayjs,
+                    activeSection,
+                    sidebarOpen,
+                    settings,
+                    customSourceName,
+                    customSourceUrl,
+                    proxyTesting,
+                    proxyOptions,
+                    switchSection,
+                    pushCustomSource,
+                    confirmSettings,
+                    testProxies,
+                    openIptvFilePicker,
+                    iptvFileSelected,
+                    iptvUploadResult,
+                    iptvStagedSourceUrl,
+                    iptvStagedGroupCount,
+                    iptvStagedChannelCount,
+                    iptvUploadBusy,
+                    pushLocalIptvSource,
+                    uploaderAfterRead,
+                }
+            }
+        })
+            .use(vant)
+            .mount('#app')
+    </script>
+</body>
+</html>
