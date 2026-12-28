@@ -1,0 +1,7 @@
+# Copy this file to key.properties and fill in your own signing credentials.
+# Do not commit key.properties or your keystore file to version control.
+# Relative storeFile paths are resolved from the project root.
+storeFile=release-key.jks
+storePassword=CHANGE_ME
+keyAlias=CHANGE_ME
+keyPassword=CHANGE_ME

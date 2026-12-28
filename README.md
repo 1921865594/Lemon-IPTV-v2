@@ -19,9 +19,9 @@
 </p>
 
 [![Base Project](https://img.shields.io/badge/Base-jia070310%2FlemonTV-blue?style=flat-square)](https://github.com/jia070310/lemonTV)
-[![Android](https://img.shields.io/badge/Android-9%2B-brightgreen?style=flat-square&logo=android)](https://www.android.com/)
-[![Kotlin](https://img.shields.io/badge/Kotlin-2.0.x-purple?style=flat-square&logo=kotlin)](https://kotlinlang.org/)
-[![Media3](https://img.shields.io/badge/Media3-1.5.1-orange?style=flat-square)](https://developer.android.com/media/media3)
+[![Android](https://img.shields.io/badge/Android-5%2B-brightgreen?style=flat-square&logo=android)](https://www.android.com/)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.2.x-purple?style=flat-square&logo=kotlin)](https://kotlinlang.org/)
+[![Media3](https://img.shields.io/badge/Media3-1.5.0-orange?style=flat-square)](https://developer.android.com/media/media3)
 [![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
 
 </div>
@@ -36,7 +36,7 @@
 
 本项目是基于开源项目 **[jia070310/lemonTV](https://github.com/jia070310/lemonTV)** 进行的二次开发版本。
 
-上游项目本身定位为面向 **Android TV / 电视盒子** 的 IPTV 直播播放器，支持 M3U/TvBox 直播源、EPG 节目单、频道收藏、数字选台、局域网推送、多种电视端界面以及 Media3/ExoPlayer 播放等能力。上游仓库采用 MIT License 开源。citeturn610639view0
+上游项目本身定位为面向 **Android TV / 电视盒子** 的 IPTV 直播播放器，支持 M3U/TvBox 直播源、EPG 节目单、频道收藏、数字选台、局域网推送、多种电视端界面以及 Media3/ExoPlayer 播放等能力。上游仓库采用 MIT License 开源。
 
 本项目在保留原有 IPTV 播放能力的基础上，重点针对实际 Android TV 设备使用场景进行了播放链路和启动链路改造，目标是：
 
@@ -48,7 +48,7 @@
 - 直播源拥有独立的 User-Agent / Referer 时，按播放地址分别使用，减少跨源请求头污染。
 - 启动或后台合并直播源时，在右上角显示透明悬浮状态提示，完成后自动隐藏。
 
-> **说明：** 本项目是二次开发项目，并非 `jia070310/lemonTV` 官方发行版。上游项目的名称、版权声明和许可证请以原仓库为准。citeturn610639view0
+> **说明：** 本项目是二次开发项目，并非 `jia070310/lemonTV` 官方发行版。上游项目的名称、版权声明和许可证请以原仓库为准。
 
 ---
 
@@ -106,8 +106,9 @@ TV-LemonLnch（柠檬桌面）
 - 支持遥控器方向键、确认键、返回键等操作。
 - 支持数字选台。
 - 支持频道收藏。
-- 支持不同风格的直播面板。
-- 支持画中画（PIP）模式相关设置。
+- 支持经典播放面板、快速面板、频道/节目单列表与播放错误提示界面。
+- 支持 Android 画中画（PIP）能力及相应页面配置。
+- 支持开机广播接收器；是否开机启动由设置项控制。
 
 ### 📡 直播源支持
 
@@ -233,9 +234,49 @@ singleTask Activity 复用
 
 电视与手机通常需要位于同一局域网。
 
-### ⬆️ 应用更新
+### 🔗 伴随应用预览播放接口
 
-项目包含 GitHub / Gitee Release 信息解析能力，并提供应用内更新相关界面。
+项目声明了跨进程预览播放 Service 与全屏预览 Activity，提供给配套桌面/启动器进行播放联动。预览 Service 运行在独立 `:preview` 进程，并声明媒体播放前台服务类型；Manifest 同时保留兼容旧组件名的入口。Binder 接口定义位于 `app/src/main/java/com/tv/player/`。
+
+### ⬆️ 应用更新与 ABI 自动匹配
+
+应用内提供版本检查、更新下载进度提示和系统安装器调起流程。更新信息默认从项目 GitHub 最新 Release 获取，并通过 GitHub 加速器配置及自动测速逻辑改善访问成功率。
+
+**GitHub Release 下载会按当前运行进程的 ARM ABI 精确选择 APK：**
+
+| 当前应用进程 | Release 附件名称必须以此结尾 |
+|---|---|
+| 64 位 ARM | `_arm64-v8a_release.apk` |
+| 32 位 ARM | `_armeabi-v7a_release.apk` |
+
+例如，64 位应用会选择 `v1.2_arm64-v8a_release.apk`。Android 6.0 及以上优先使用 `Process.is64Bit()` 判断当前应用进程位数；Android 5.x 使用运行时架构信息和兼容回退判断。若最新 GitHub Release 中没有匹配当前 ABI 的附件，更新解析会报错，不会误下载另一种架构或 universal APK。
+
+**发布 Release 时请遵守附件命名规则：** 每个支持的架构分别上传一个 APK，并保留上述完整后缀。当前工程只构建 `arm64-v8a` 与 `armeabi-v7a`，不生成 universal APK，也不包含 x86 / x86_64 构建产物。
+
+下载完成后由应用调起 Android 系统安装器；最终安装仍由系统和用户确认。GitHub 资产的 ABI 严格匹配由 `GithubGitReleaseParser` 与 `GithubApkAssetMatcher` 实现。
+
+### 🧾 崩溃报告与私有运行日志
+
+应用启动时会初始化 `CrashReporter`，并将日志写入应用私有目录，不需要申请外部存储权限：
+
+```text
+<filesDir>/crash-reports/
+/data/user/0/com.lemoniptv.lite/files/crash-reports/  # 当前 applicationId 下的常见路径
+```
+
+日志能力包括：
+
+- 项目 `Logger` 产生的 DEBUG / INFO / WARN / ERROR 等日志。
+- Application 与 Activity 生命周期时间线。
+- 未捕获的 Java / Kotlin 线程异常及完整堆栈。
+- 崩溃时的应用版本、Android 版本、设备型号、Build fingerprint 和 ABI 信息。
+- Android 11（API 30）及以上，在下次启动时读取系统历史进程退出原因；系统提供 trace 时一并保存，可辅助分析 Java 崩溃、Native 崩溃和 ANR。
+
+主要文件包括 `app-YYYY-MM-DD.log`、`crash-latest.txt`、带时间戳的 `crash-*.txt`，以及系统提供 trace 时生成的 `system-trace-*.txt`。单日日志达到 2 MiB 时会进行轮转，并保留有限备份。
+
+**清理策略：每次应用进程启动时，都会删除 `crash-reports` 目录内上一次运行留下的文件和子目录，然后开始记录本次运行日志。** 为了避免退出记录游标被清除，系统退出时间戳标记文件保存在 `filesDir` 根目录。
+
+> 排查问题时，请在复现故障后、再次启动应用前先复制日志；因为下一次启动会按设计清理旧日志。Android 原生信号崩溃不一定能进入 Java 异常处理器，Native 崩溃分析仍依赖 Android 系统历史退出记录、可用 trace 或 logcat。日志目录只记录项目接入的日志，不等同于完整系统 logcat。
 
 ---
 
@@ -415,39 +456,55 @@ LeanbackActivity
 
 ## 🛠️ 开发环境要求
 
-根据当前源码配置：
+以下版本来自当前工程的 Gradle 配置文件，不是泛化建议：
 
-| 项目 | 当前要求 |
+| 项目 | 当前配置 |
 |---|---|
-| Android 最低版本 | **Android 9 / API 28** |
-| Android TV | 推荐 Android TV / TV Box |
-| CPU ABI | `armeabi-v7a` / `arm64-v8a` |
-| JDK | 推荐 JDK 17（Android Gradle Plugin 8.x 开发环境） |
-| Android Gradle Plugin | **8.6.1** |
-| Kotlin | **2.0.0** |
-| Gradle Wrapper | **9.0.0** |
-| compileSdk | **35** |
-| targetSdk | **34** |
-| Java/Kotlin JVM Target | **1.8** |
-| UI | Jetpack Compose for TV / Material |
-| 播放器 | AndroidX Media3 1.5.1 |
-| FFmpeg | Jellyfin `media3-ffmpeg-decoder` |
-| 网络 | OkHttp 4.12.0 |
+| 开发工具 | 支持当前 Android Gradle Plugin 的 Android Studio 或兼容 Android IDE |
+| Gradle Daemon JDK | **JDK 21**（`gradle/gradle-daemon-jvm.properties` 固定为 21） |
+| Android Gradle Plugin | **9.5.0** |
+| Gradle Wrapper | **9.6.0** |
+| Kotlin | **2.2.10**（Compose Compiler Gradle Plugin / AGP 内置 Kotlin 编译配置） |
+| Android SDK Platform | **36**（`compileSdk`） |
+| `targetSdk` | **34** |
+| `minSdk` | **21**（Android 5.0 及以上） |
+| Android NDK | **29.0.14206865**（工程中固定的 NDK 版本） |
+| Java / Kotlin 字节码目标 | **JVM 17**（请注意：Gradle Daemon 使用 JDK 21） |
+| ABI 输出 | `arm64-v8a`、`armeabi-v7a`；不生成 universal APK |
+| UI | Jetpack Compose、AndroidX TV Foundation `1.0.0-alpha10`、TV Material `1.0.0-beta01` |
+| 播放器 | AndroidX Media3 **1.5.0**；Jellyfin FFmpeg Decoder **1.5.0+1** |
+| 网络 | OkHttp **4.12.0**、AndroidAsync **3.1.0** |
+| 序列化 | kotlinx.serialization **1.7.0** |
+| Application ID | `com.lemoniptv.lite` |
+| Kotlin namespace | `top.yogiczy.mytv` |
+| 当前源码版本 | `versionName = 1.2`、`versionCode = 102` |
 
-> 当前工程明确设置 `minSdk = 28`，因此本项目运行环境应以 Android 9 及以上设备为准。
+还需要在 Android SDK Manager 中安装 Android 36 平台和工程指定的 NDK。当前应用没有自有 C/C++ 源码，也没有 CMake 工程；不要因为 `ndkVersion` 配置就额外创建 CMake/Ninja 构建步骤。依赖版本的完整清单以 `gradle/libs.versions.toml` 为准。
+
+关键配置文件：
+
+- `gradle/wrapper/gradle-wrapper.properties`：Gradle 版本。
+- `gradle/gradle-daemon-jvm.properties`：Gradle Daemon JDK 版本。
+- `gradle/libs.versions.toml`：AGP、Kotlin 和第三方依赖版本。
+- `app/build.gradle.kts`：应用 ID、SDK、ABI splits、签名和依赖配置。
+
 
 ---
 
 ## 🚀 编译项目
 
-### 1. 克隆项目
+### 1. 获取源码
 
 ```bash
-git clone <https://github.com/1921865594/Lemon-IPTV-v2>
-cd <main>
+git clone https://github.com/1921865594/Lemon-IPTV-v2.git
+cd Lemon-IPTV-v2
 ```
 
+首次构建需要联网下载 Gradle Wrapper、Android Gradle Plugin、Android SDK/NDK 组件和 Maven 依赖。请先在 IDE 中配置 JDK 21 与 Android SDK 36。
+
 ### 2. 构建 Debug APK
+
+macOS / Linux / Android IDE 终端：
 
 ```bash
 ./gradlew :app:assembleDebug
@@ -459,19 +516,35 @@ Windows：
 gradlew.bat :app:assembleDebug
 ```
 
+当前 ABI Split 配置只生成两个独立 APK，不生成 universal APK：
+
+```text
+app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
+app/build/outputs/apk/debug/app-armeabi-v7a-debug.apk
+```
+
 ### 3. 构建 Release APK
 
 ```bash
 ./gradlew :app:assembleRelease
 ```
 
-Release 签名配置读取 `key.properties` 或环境变量，具体逻辑见：
+Release 输出目录：
 
 ```text
-app/build.gradle.kts
+app/build/outputs/apk/release/
 ```
 
-支持的签名环境变量包括：
+构建系统同样只输出 `arm64-v8a` 和 `armeabi-v7a` 两种架构。上传到 GitHub Release 供应用内更新使用时，请分别重命名为带版本号且符合匹配规则的文件，例如：
+
+```text
+v1.2_arm64-v8a_release.apk
+v1.2_armeabi-v7a_release.apk
+```
+
+### 4. 配置 Release 签名
+
+签名读取优先级为环境变量，其次为项目根目录 `key.properties`。环境变量名称：
 
 ```text
 KEYSTORE
@@ -479,6 +552,32 @@ KEYSTORE_PASSWORD
 KEY_ALIAS
 KEY_PASSWORD
 ```
+
+也可以在项目根目录创建 `key.properties`：
+
+```properties
+storeFile=release-key.jks
+storePassword=替换为密钥库密码
+keyAlias=替换为密钥别名
+keyPassword=替换为密钥密码
+```
+
+`storeFile` 相对路径以项目根目录为基准。请勿将真实密钥库、密码或 `key.properties` 提交到公开仓库。
+
+若没有配置完整且有效的正式签名信息，当前 Gradle 脚本会回退使用 Android debug 签名密钥，以便本地执行 `assembleRelease`。**该 APK 仅供本地测试，不适合正式发布；也不能覆盖由另一把正式密钥签名的已安装应用。** 正式发布必须配置并持续使用同一份正式 keystore。
+
+### 5. 运行单元测试
+
+```bash
+./gradlew :app:testDebugUnitTest
+```
+
+当前包含 GitHub APK ABI 文件名匹配测试，以及 IPTV 线路选择相关单元测试。连接 Android 设备或模拟器后，可按需运行：
+
+```bash
+./gradlew :app:connectedDebugAndroidTest
+```
+
 
 ---
 
@@ -551,22 +650,39 @@ KEY_PASSWORD
 ## 📂 主要源码目录
 
 ```text
-app/src/main/java/top/yogiczy/lemonlnch/
-├── activities/                       # Activity 与 TV 页面入口
-├── data/entities/                    # IPTV / EPG / Release 数据模型
-├── data/repositories/
-│   ├── epg/                          # EPG 数据获取与解析
-│   ├── git/                          # GitHub / Gitee Release 信息
-│   └── iptv/                         # 直播源缓存、获取、合并、解析
-├── preview/                          # 预览/关联播放相关 Service 与 Activity
-├── ui/screens/leanback/              # Android TV Compose 页面
-│   ├── classicpanel/                 # 经典播放面板
-│   ├── main/                         # 首页、直播源加载状态
-│   ├── quickpanel/                   # 快速面板
-│   ├── settings/                     # 设置
-│   └── video/                        # 视频播放页面
-└── ui/utils/                         # HTTP Server、SP 等工具
+app/src/main/java/top/yogiczy/mytv/
+├── activities/                  # TV / 手机 / 平板 Activity 入口
+├── data/
+│   ├── entities/                # IPTV、EPG、Git Release 数据模型
+│   ├── repositories/
+│   │   ├── epg/                 # XML / XML.GZ EPG 获取、解析与缓存
+│   │   ├── git/                 # GitHub / Gitee Release 解析
+│   │   └── iptv/                # 直播源获取、缓存、探测、合并与解析
+│   └── utils/                   # 应用常量与 URL / 网络配置
+├── preview/                     # 伴随应用预览播放 Service / Activity
+├── ui/
+│   ├── screens/leanback/        # Android TV Compose 页面
+│   │   ├── classicpanel/        # 经典直播面板
+│   │   ├── main/                # 首页、频道与播放状态
+│   │   ├── monitor/             # 运行监视界面
+│   │   ├── panel/               # 辅助信息面板
+│   │   ├── quickpanel/          # 快速面板
+│   │   ├── settings/            # 设置页
+│   │   ├── update/              # 应用更新
+│   │   └── video/               # 播放器 UI / 错误状态
+│   └── utils/                   # HTTP Server、GitHub 加速器、SharedPreferences
+├── utils/                       # 下载、安装、ABI 识别、日志与崩溃报告
+├── AppGlobal.kt                 # 进程级上下文和缓存目录
+├── BootReceiver.kt              # 开机广播处理
+└── lemonlnchApplication.kt       # Application 初始化入口
+
+app/src/test/                    # JVM 单元测试
+app/src/androidTest/              # Android 仪器测试
+app/build.gradle.kts             # Android 构建、ABI split、签名配置
 ```
+
+应用 `applicationId` 为 `com.lemoniptv.lite`，Kotlin namespace 为 `top.yogiczy.mytv`。
+
 
 ---
 
@@ -592,6 +708,8 @@ app/src/main/java/top/yogiczy/lemonlnch/
 [✓] RTSP
 [✓] EPG 后台更新
 [✓] 局域网直播源推送
+[✓] GitHub 更新检查与 ABI APK 匹配
+[✓] 崩溃报告目录启动清理与新日志写入
 [✓] 长时间播放
 ```
 
@@ -633,7 +751,7 @@ app/src/main/java/top/yogiczy/lemonlnch/
 ---
 
 ### 赞赏
-![赞赏](https://github.com/1921865594/Lemon-IPTV-v2/blob/main/mmexport1733804547365.png)
+<img src="赞赏.png" alt="欢迎赞赏" width="480">
 
 ## ⚠️ 免责声明
 
@@ -667,7 +785,7 @@ app/src/main/java/top/yogiczy/lemonlnch/
 
 ### 关于第三方项目
 
-本项目基于 `jia070310/lemonTV` 二次开发。上游仓库当前公开页面标注为 Public template，使用 MIT License；上游 README 中描述了其 Android TV IPTV、M3U/TvBox、EPG、收藏、数字选台、局域网推送及 Media3/FFmpeg 等基础能力。citeturn610639view0
+本项目基于 `jia070310/lemonTV` 二次开发。上游仓库当前公开页面标注为 Public template，使用 MIT License；上游 README 中描述了其 Android TV IPTV、M3U/TvBox、EPG、收藏、数字选台、局域网推送及 Media3/FFmpeg 等基础能力。
 
 本项目的新增、修改和优化部分不应直接视为上游项目官方功能或官方承诺。
 
@@ -722,7 +840,7 @@ gradle/libs.versions.toml
 
 This project is a **secondary development / customized fork** based on **[jia070310/lemonTV](https://github.com/jia070310/lemonTV)**.
 
-The upstream project is an IPTV live-streaming player designed for **Android TV and TV boxes**, with support for M3U/TvBox sources, EPG, favorites, numeric channel selection, LAN source pushing, TV-oriented interfaces, and Media3/ExoPlayer playback. Its public repository currently identifies itself as a Public template and uses the MIT License. citeturn610639view0
+The upstream project is an IPTV live-streaming player designed for **Android TV and TV boxes**, with support for M3U/TvBox sources, EPG, favorites, numeric channel selection, LAN source pushing, TV-oriented interfaces, and Media3/ExoPlayer playback. Its public repository currently identifies itself as a Public template and uses the MIT License. 
 
 This project keeps the core IPTV playback capabilities while focusing on practical improvements for Android TV devices:
 
@@ -908,6 +1026,42 @@ A built-in HTTP server can be used for local network configuration and source pu
 
 Keep the service inside a trusted local network and do not expose it directly to the public Internet.
 
+### Companion-app preview playback interface
+
+The manifest exposes a preview playback Service and full-screen preview Activity for companion launcher integration. The preview Service runs in the separate `:preview` process and declares the media-playback foreground-service type. Legacy component entry points are retained for compatibility. Binder interfaces are defined under `app/src/main/java/com/tv/player/`.
+
+### In-app updates and ABI-aware GitHub APK selection
+
+The update screen checks release metadata, displays download progress, and launches the Android package installer after the APK has been downloaded. The default release endpoint is the project's GitHub `releases/latest` API, with configurable GitHub proxy support and retry through proxy re-selection.
+
+For GitHub releases, the parser identifies the ABI of the running ARM application and selects only an asset whose filename ends with the matching suffix:
+
+| Running app process | Required GitHub asset suffix |
+|---|---|
+| 64-bit ARM | `_arm64-v8a_release.apk` |
+| 32-bit ARM | `_armeabi-v7a_release.apk` |
+
+For example, a 64-bit build selects `v1.2_arm64-v8a_release.apk`. Android 6.0+ uses `Process.is64Bit()`; Android 5.x uses runtime architecture information and compatibility fallbacks. If the latest GitHub release does not contain a matching APK, the parser fails explicitly instead of choosing another ABI or a universal APK.
+
+Release maintainers must upload separately named ARM APKs using these suffixes. This project builds `arm64-v8a` and `armeabi-v7a` only; it does not produce universal, x86, or x86_64 APKs. The ABI selection is implemented by `GithubGitReleaseParser` and `GithubApkAssetMatcher`.
+
+### Crash reports and private runtime logs
+
+`CrashReporter` initializes from `Application.onCreate()` and writes to the app-private directory, without requesting shared-storage permission:
+
+```text
+<filesDir>/crash-reports/
+/data/user/0/com.lemoniptv.lite/files/crash-reports/  # typical path for this applicationId
+```
+
+It records messages routed through the project's `Logger`, Application/Activity lifecycle markers, uncaught Java/Kotlin thread exceptions, and device/build/Android/ABI information. On Android 11 (API 30)+, the next startup also queries historical process-exit information; when Android supplies a trace, it is saved for investigating Java crashes, native crashes, or ANRs.
+
+Typical files include `app-YYYY-MM-DD.log`, `crash-latest.txt`, timestamped `crash-*.txt`, and optional `system-trace-*.txt` files. Daily logs rotate at 2 MiB with a limited number of backups.
+
+**At every new app-process startup, all files and subdirectories left in `crash-reports` by the previous run are deleted before fresh logging begins.** The process-exit timestamp cursor is stored separately in the parent `filesDir` so that cleanup does not reset it.
+
+> Copy logs after reproducing an issue and before starting the app again, because the next startup intentionally clears the previous log directory. Native signal crashes do not always reach the Java uncaught-exception handler; diagnosis may require Android's historical exit records, an available system trace, or logcat. These files are not a complete copy of system logcat.
+
 ---
 
 ## 🏗️ Technical Architecture
@@ -950,13 +1104,13 @@ SurfaceView / TV Output
 
 The current project uses:
 
-- AndroidX Media3 / ExoPlayer 1.5.1
+- AndroidX Media3 / ExoPlayer 1.5.0
 - HLS MediaSource
 - RTSP MediaSource
 - ProgressiveMediaSource
 - Jellyfin Media3 FFmpeg Decoder
 
-The player prefers platform/hardware decoding and keeps FFmpeg as an extension for formats not handled well by the device decoder stack.
+The player uses the AndroidX Media3 decoder stack and includes the Jellyfin FFmpeg extension as an additional decoder path for supported formats not handled by the device decoder stack.
 
 ---
 
@@ -978,30 +1132,58 @@ This prevents multiple sources from overwriting a single shared `iptv.txt` cache
 
 ## 🛠️ Development Environment
 
+The following versions are read from the current project configuration:
+
 | Component | Current configuration |
 |---|---|
-| Minimum Android | **Android 9 / API 28** |
-| Recommended device | Android TV / TV Box |
-| CPU ABI | `armeabi-v7a` / `arm64-v8a` |
-| Android Gradle Plugin | **8.6.1** |
-| Kotlin | **2.0.0** |
-| Gradle Wrapper | **9.0.0** |
-| compileSdk | **35** |
-| targetSdk | **34** |
-| JVM target | **1.8** |
-| Compose for TV | AndroidX TV Foundation / TV Material |
-| Media3 | **1.5.1** |
-| Networking | OkHttp 4.12.0 |
+| IDE | Android Studio or a compatible Android IDE supporting the configured AGP |
+| Gradle daemon JDK | **JDK 21** (`gradle/gradle-daemon-jvm.properties`) |
+| Android Gradle Plugin | **9.5.0** |
+| Gradle Wrapper | **9.6.0** |
+| Kotlin | **2.2.10** |
+| Android SDK Platform | **36** (`compileSdk`) |
+| `targetSdk` | **34** |
+| `minSdk` | **21** (Android 5.0+) |
+| Android NDK | **29.0.14206865** |
+| Java / Kotlin bytecode target | **JVM 17**; the Gradle daemon itself runs on JDK 21 |
+| APK ABIs | `arm64-v8a` and `armeabi-v7a`; no universal APK |
+| Compose for TV | TV Foundation `1.0.0-alpha10`, TV Material `1.0.0-beta01` |
+| Media3 | **1.5.0** |
+| Jellyfin FFmpeg decoder | **1.5.0+1** |
+| Networking | OkHttp **4.12.0**, AndroidAsync **3.1.0** |
+| Serialization | kotlinx.serialization **1.7.0** |
+| Application ID | `com.lemoniptv.lite` |
+| Kotlin namespace | `top.yogiczy.mytv` |
+| Current source version | `versionName = 1.2`, `versionCode = 102` |
 
-JDK 17 is recommended for the AGP 8.x development environment.
+Install Android SDK Platform 36 and the pinned NDK in the SDK Manager. The application has no project-owned C/C++ sources or CMake project; do not add a CMake/Ninja build step. The full dependency version catalog is `gradle/libs.versions.toml`.
+
+Key configuration files:
+
+- `gradle/wrapper/gradle-wrapper.properties`: Gradle version.
+- `gradle/gradle-daemon-jvm.properties`: Gradle daemon JDK version.
+- `gradle/libs.versions.toml`: AGP, Kotlin and dependency versions.
+- `app/build.gradle.kts`: application ID, SDK levels, ABI splits, signing and dependencies.
+
 
 ---
 
 ## 🚀 Build
 
+### 1. Clone the repository
+
 ```bash
-git clone <https://github.com/1921865594/Lemon-IPTV-v2>
-cd <ctory>
+git clone https://github.com/1921865594/Lemon-IPTV-v2.git
+cd Lemon-IPTV-v2
+```
+
+The first build needs network access to download the Gradle distribution, Android Gradle Plugin, SDK/NDK components and Maven dependencies. Configure JDK 21 and Android SDK Platform 36 before building.
+
+### 2. Debug APKs
+
+macOS / Linux / Android IDE terminal:
+
+```bash
 ./gradlew :app:assembleDebug
 ```
 
@@ -1011,13 +1193,29 @@ Windows:
 gradlew.bat :app:assembleDebug
 ```
 
-Release build:
+The ABI split configuration creates two separate APKs and no universal APK:
+
+```text
+app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
+app/build/outputs/apk/debug/app-armeabi-v7a-debug.apk
+```
+
+### 3. Release APKs
 
 ```bash
 ./gradlew :app:assembleRelease
 ```
 
-Release signing is configured in `app/build.gradle.kts` and can use:
+Release outputs are placed under `app/build/outputs/apk/release/`. The same two ARM ABIs are built. Before uploading APKs to GitHub Releases for in-app updates, name them with the required suffixes, for example:
+
+```text
+v1.2_arm64-v8a_release.apk
+v1.2_armeabi-v7a_release.apk
+```
+
+### 4. Release signing
+
+Signing values are read from environment variables first, then from `key.properties` in the project root. Supported environment variables:
 
 ```text
 KEYSTORE
@@ -1025,6 +1223,34 @@ KEYSTORE_PASSWORD
 KEY_ALIAS
 KEY_PASSWORD
 ```
+
+Alternatively, create `key.properties`:
+
+```properties
+storeFile=release-key.jks
+storePassword=replace-with-keystore-password
+keyAlias=replace-with-key-alias
+keyPassword=replace-with-key-password
+```
+
+Relative `storeFile` paths are resolved from the project root. Do not commit a real keystore, passwords or `key.properties` to a public repository.
+
+When no complete valid production signing configuration is found, the Gradle script falls back to the Android debug signing key so that local `assembleRelease` builds can still complete. **This fallback APK is for local testing only. It must not be published as a production release and cannot update an installation signed with a different production key.** Production distribution must use the same production keystore consistently.
+
+### 5. Unit and instrumentation tests
+
+Run JVM unit tests:
+
+```bash
+./gradlew :app:testDebugUnitTest
+```
+
+Current unit tests include GitHub APK ABI filename matching and IPTV line-selection behavior. With an Android device or emulator connected, instrumentation tests can be run with:
+
+```bash
+./gradlew :app:connectedDebugAndroidTest
+```
+
 
 ---
 
@@ -1047,6 +1273,8 @@ At minimum, verify:
 [✓] RTSP
 [✓] Background EPG refresh
 [✓] LAN source pushing
+[✓] GitHub update and ABI-specific APK selection
+[✓] Crash-report cleanup and fresh log creation
 [✓] Long-duration playback
 ```
 
@@ -1072,7 +1300,7 @@ Users are responsible for the IPTV URLs and content they configure and should co
 
 This project does not create or redistribute third-party live content by itself. Channel names, EPG metadata, URLs, and playback content may come from user-provided or third-party services.
 
-The project is a secondary development based on `jia070310/lemonTV`; its additional features, modifications, and stability goals should not be interpreted as official features or guarantees from the upstream project. citeturn610639view0
+The project is a secondary development based on `jia070310/lemonTV`; its additional features, modifications, and stability goals should not be interpreted as official features or guarantees from the upstream project. 
 
 ---
 
