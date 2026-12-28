@@ -19,6 +19,7 @@
 </p>
 
 [![Base Project](https://img.shields.io/badge/Base-jia070310%2FlemonTV-blue?style=flat-square)](https://github.com/jia070310/lemonTV)
+[![相关项目:柠檬桌面](https://img.shields.io/badge/相关项目-柠檬桌面-blue?style=flat-square)](https://github.com/1921865594/TV-LemonLnch)
 [![Android](https://img.shields.io/badge/Android-5%2B-brightgreen?style=flat-square&logo=android)](https://www.android.com/)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.2.x-purple?style=flat-square&logo=kotlin)](https://kotlinlang.org/)
 [![Media3](https://img.shields.io/badge/Media3-1.5.0-orange?style=flat-square)](https://developer.android.com/media/media3)
