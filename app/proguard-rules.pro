@@ -1,37 +1,33 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# Keep JNI class/method names: native entry points are exported by their exact
+# Java/Kotlin symbol names from libplayfair.so and libalac.so.
+-keepclasseswithmembernames,includedescriptorclasses class * {
+    native <methods>;
+}
+-keep class com.weekd.miracastreceiver.airplay.handshake.FairPlay {
+    native <methods>;
+}
+-keep class com.weekd.miracastreceiver.airplay.handshake.AlacDecoder {
+    native <methods>;
+}
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Huawei Cast+ calls Binder/JNI and framework integration classes by fixed names.
+# Keep this small vendor SDK intact; R8 can still shrink unrelated app/dependency code.
+-keep class com.huawei.** { *; }
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# dd-plist uses class-based parser/writer dispatch; retain its runtime entry points.
+-keep class com.dd.plist.** { *; }
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# WfdRootHelper launches this class by its literal fully-qualified name through
+# /system/bin/app_process. R8 must preserve both the class name and static main()
+# entry point in Release builds or system-UID Miracast advertisement will fail.
+-keep class com.weekd.miracastreceiver.miracast.WfdSystemMain { *; }
 
-# Media3 / Jellyfin FFmpeg 扩展：JNI 依赖 Java 类名与方法签名，R8 混淆或裁剪会导致加载 native 后崩溃
--keep class androidx.media3.decoder.ffmpeg.** { *; }
--dontwarn androidx.media3.decoder.ffmpeg.**
-# Public cross-app Binder contract. Its descriptor and transaction table must remain stable.
--keep class com.tv.player.IPlayerService { *; }
--keep class com.tv.player.IPlayerService$Stub { *; }
--keep class com.tv.player.IPlayerService$Stub$Proxy { *; }
--keep class com.tv.player.IPlayerCallback { *; }
--keep class com.tv.player.IPlayerCallback$Stub { *; }
--keep class com.tv.player.IPlayerCallback$Stub$Proxy { *; }
+# Preserve generic signatures and runtime annotations used by Kotlin, AndroidX,
+# Gson and Media3 while allowing R8 to optimize and remove unused implementations.
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
 
-# Exported preview IPC components and legacy component-name aliases.
--keep class top.yogiczy.mytv.preview.PreviewService { *; }
--keep class top.yogiczy.mytv.preview.PreviewPlayerActivity { *; }
--keep class top.yogiczy.lemonlnch.preview.** { *; }
+# UXPlay's prebuilt libairplay_native.so resolves these JNI methods by exact
+# class/method names and calls RaopCallbackHandler methods from native threads.
+-keep class io.github.jqssun.airplay.bridge.NativeBridge { *; }
+-keep interface io.github.jqssun.airplay.bridge.RaopCallbackHandler { *; }
+-keep class com.weekd.miracastreceiver.airplay.UxPlayReceiver { *; }
