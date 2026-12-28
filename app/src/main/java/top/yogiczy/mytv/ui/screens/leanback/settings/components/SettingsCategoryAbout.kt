@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -25,11 +26,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.launch
 import androidx.tv.foundation.lazy.list.TvLazyColumn
 import androidx.tv.material3.Icon
 import top.yogiczy.mytv.data.utils.Constants
 import top.yogiczy.mytv.ui.screens.leanback.components.LeanbackQrcodeDialog
 import top.yogiczy.mytv.ui.screens.leanback.settings.LeanbackSettingsViewModel
+import top.yogiczy.mytv.ui.screens.leanback.toast.LeanbackToastState
 import top.yogiczy.mytv.ui.screens.leanback.update.LeanBackUpdateViewModel
 import top.yogiczy.mytv.ui.theme.LeanbackTheme
 
@@ -40,6 +43,8 @@ fun LeanbackSettingsCategoryAbout(
     settingsViewModel: LeanbackSettingsViewModel = viewModel(),
     updateViewModel: LeanBackUpdateViewModel = viewModel(),
 ) {
+    val coroutineScope = rememberCoroutineScope()
+
     TvLazyColumn(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -90,32 +95,57 @@ fun LeanbackSettingsCategoryAbout(
         }
 
         item {
+            val releaseVersion = updateViewModel.latestRelease.version
+            val updateStatus = when {
+                updateViewModel.isChecking -> "正在检查 GitHub 最新版本…"
+                updateViewModel.checkError != null -> "检查失败：${updateViewModel.checkError}（点击重试）"
+                updateViewModel.checkCompleted && releaseVersion != "0.0.0" -> "最新版本：v$releaseVersion"
+                else -> "点击检查 GitHub 最新版本"
+            }
+
             LeanbackSettingsCategoryListItem(
                 headlineContent = "应用更新",
-                supportingContent = "最新版本：v${updateViewModel.latestRelease.version}",
+                supportingContent = updateStatus,
                 trailingContent = {
-                    if (updateViewModel.isUpdateAvailable) {
-                        Box(
-                            modifier = Modifier
-                                .background(
-                                    color = Color(0xFFfddd0e),
-                                    shape = RoundedCornerShape(8.dp)
+                    when {
+                        updateViewModel.isUpdateAvailable -> {
+                            Box(
+                                modifier = Modifier
+                                    .background(
+                                        color = Color(0xFFfddd0e),
+                                        shape = RoundedCornerShape(8.dp)
+                                    )
+                                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                            ) {
+                                androidx.tv.material3.Text(
+                                    text = "发现新版本",
+                                    color = Color.Black,
+                                    fontWeight = FontWeight.Bold
                                 )
-                                .padding(horizontal = 12.dp, vertical = 4.dp)
-                        ) {
-                            androidx.tv.material3.Text(
-                                text = "发现新版本",
-                                color = Color.Black,
-                                fontWeight = FontWeight.Bold
-                            )
+                            }
                         }
-                    } else {
-                        androidx.tv.material3.Text("无更新")
+                        updateViewModel.isChecking -> androidx.tv.material3.Text("检查中")
+                        updateViewModel.checkError != null -> androidx.tv.material3.Text("重试")
+                        updateViewModel.checkCompleted -> androidx.tv.material3.Text("已是最新")
+                        else -> androidx.tv.material3.Text("检查更新")
                     }
                 },
                 onSelected = {
-                    if (updateViewModel.isUpdateAvailable)
-                        updateViewModel.showDialog = true
+                    when {
+                        updateViewModel.isUpdateAvailable -> updateViewModel.showDialog = true
+                        !updateViewModel.isChecking -> coroutineScope.launch {
+                            updateViewModel.checkUpdate(packageInfo.versionName.orEmpty(), force = true)
+                            if (updateViewModel.isUpdateAvailable) {
+                                updateViewModel.showDialog = true
+                            } else if (updateViewModel.checkError != null) {
+                                LeanbackToastState.I.showToast("检查更新失败：${updateViewModel.checkError}")
+                            } else {
+                                LeanbackToastState.I.showToast(
+                                    "当前已是最新版本 v${updateViewModel.latestRelease.version}"
+                                )
+                            }
+                        }
+                    }
                 },
             )
         }

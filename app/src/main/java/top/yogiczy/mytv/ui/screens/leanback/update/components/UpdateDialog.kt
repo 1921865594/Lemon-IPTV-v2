@@ -15,7 +15,6 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.ButtonDefaults
 import top.yogiczy.mytv.data.entities.GitRelease
 import top.yogiczy.mytv.ui.theme.LeanbackTheme
-import top.yogiczy.mytv.ui.utils.handleLeanbackKeyEvents
 
 @Composable
 fun LeanbackUpdateDialog(
@@ -39,12 +38,8 @@ fun LeanbackUpdateDialog(
             onDismissRequest = onDismissRequest,
             confirmButton = {
                 androidx.tv.material3.Button(
-                    onClick = {},
-                    modifier = Modifier
-                        .focusRequester(focusRequester)
-                        .handleLeanbackKeyEvents(
-                            onSelect = onUpdateAndInstall,
-                        ),
+                    onClick = onUpdateAndInstall,
+                    modifier = Modifier.focusRequester(focusRequester),
                     colors = ButtonDefaults.colors(
                         containerColor = Color(0xFFFDDD0E), // 主题黄色
                         contentColor = Color.Black, // 黑色文字
@@ -57,10 +52,7 @@ fun LeanbackUpdateDialog(
             },
             dismissButton = {
                 androidx.tv.material3.Button(
-                    onClick = {},
-                    modifier = Modifier.handleLeanbackKeyEvents(
-                        onSelect = onDismissRequest,
-                    ),
+                    onClick = onDismissRequest,
                 ) {
                     androidx.tv.material3.Text(text = "忽略")
                 }

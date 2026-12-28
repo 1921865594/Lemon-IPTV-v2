@@ -14,7 +14,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yogiczy.mytv.AppGlobal
@@ -40,6 +39,10 @@ fun LeanbackUpdateScreen(
     LaunchedEffect(Unit) {
         delay(3000)
         updateViewModel.checkUpdate(packageInfo.versionName.orEmpty())
+
+        if (updateViewModel.checkError != null) {
+            LeanbackToastState.I.showToast("检查更新失败：${updateViewModel.checkError}")
+        }
 
         val latestRelease = updateViewModel.latestRelease
         if (
@@ -130,7 +133,8 @@ fun LeanbackUpdateScreen(
         releaseProvider = { updateViewModel.latestRelease },
         onUpdateAndInstall = {
             updateViewModel.showDialog = false
-            coroutineScope.launch(Dispatchers.IO) {
+            // Downloader 自己切换到 IO 线程，保持 ViewModel / Compose 状态更新在主线程。
+            coroutineScope.launch {
                 updateViewModel.downloadAndUpdate(latestFile)
             }
         },
