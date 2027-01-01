@@ -53,8 +53,13 @@ open class PreviewService : Service() {
     private val log = Logger.create(TAG)
     private val mainHandler = Handler(Looper.getMainLooper())
     private lateinit var engine: PreviewPlayerEngine
-    private val callbacks = mutableSetOf<IPlayerCallback>()
+    // Binder proxies are not guaranteed to compare equal across calls. Key callbacks by
+    // their stable Binder token so re-registration cannot leak stale client references.
+    private val callbacks = mutableMapOf<IBinder, IPlayerCallback>()
     private val callbackDeathRecipients = mutableMapOf<IBinder, IBinder.DeathRecipient>()
+    private var previewSurfaceAttached = false
+    private var engineReleasedForIdle = false
+    private var autoLoadGeneration = 0L
     private var lastUrl: String? = null
     private var lastUserAgent: String? = null
     private var lastReferer: String? = null
@@ -74,32 +79,47 @@ open class PreviewService : Service() {
     private var autoLoadJob: Job? = null
     private val isAutoLoading = AtomicBoolean(false)
 
-    private val idleReleaseRunnable = Runnable {
-        engine.release()
-        if (hasCallbacks()) {
+    // Use an explicit Runnable object so `this` inside run() is the Runnable itself,
+    // not the enclosing PreviewService. This also avoids a recursive property
+    // initializer when the delayed retry reschedules this same task.
+    private val idleReleaseRunnable = object : Runnable {
+        override fun run() {
+            // A client may still be bound while rotating/recreating its Surface. Never
+            // release the decoder while a live Binder client or an attached Surface exists.
+            if (hasCallbacks() || previewSurfaceAttached) return
+            if (isAutoLoading.get()) {
+                mainHandler.postDelayed(this, 3_000L)
+                return
+            }
+            engine.release()
+            engineReleasedForIdle = true
             stopForegroundCompat()
-            return@Runnable
+            stopSelf()
         }
-        stopForegroundCompat()
-        stopSelf()
     }
 
     private val binder = object : IPlayerService.Stub() {
         override fun setSurface(surface: Surface?) {
             postToMain("setSurface") {
-                if (surface != null) startForegroundCompat()
-                engine.attachSurface(surface)
+                mainHandler.removeCallbacks(idleReleaseRunnable)
+                previewSurfaceAttached = surface?.isValid == true
+                if (previewSurfaceAttached) startForegroundCompat()
+                engine.attachSurface(surface?.takeIf { it.isValid })
+                if (previewSurfaceAttached) restoreEngineAfterIdleRelease()
+                else scheduleIdleRelease()
             }
-            if (surface != null) mainHandler.removeCallbacks(idleReleaseRunnable)
         }
 
         /** Empty URL asks the service to load the current source and last channel. */
         override fun startPreview(url: String?) {
             postToMain("startPreview") {
                 startForegroundCompat()
+                engineReleasedForIdle = false
                 if (url.isNullOrBlank()) {
                     // Clear stale metadata immediately so the launcher never shows the
                     // previous channel while the current playlist is being resolved.
+                    cancelAutoLoad()
+                    engine.stop()
                     lastUrl = null
                     lastUserAgent = null
                     lastReferer = null
@@ -115,8 +135,7 @@ open class PreviewService : Service() {
                     startAutoPlay()
                 } else {
                     // A manually requested channel supersedes any in-flight auto-load.
-                    autoLoadJob?.cancel()
-                    isAutoLoading.set(false)
+                    cancelAutoLoad()
                     lastUrl = url
                     currentPlaybackUrl = url
                     lastUserAgent = null
@@ -145,13 +164,14 @@ open class PreviewService : Service() {
         override fun resumePreview() {
             postToMain("resumePreview") {
                 startForegroundCompat()
-                val url = lastUrl
-                if (!url.isNullOrBlank()) {
-                    // PreviewPlayerEngine resumes an existing player (including buffering)
-                    // and only recreates it when no player instance exists.
-                    engine.resume()
-                } else {
-                    startAutoPlay()
+                if (!restoreEngineAfterIdleRelease()) {
+                    val url = lastUrl
+                    if (!url.isNullOrBlank()) {
+                        // Resume the existing decoder/stream instead of reopening its URL.
+                        engine.resume()
+                    } else {
+                        startAutoPlay()
+                    }
                 }
                 mainHandler.removeCallbacks(idleReleaseRunnable)
             }
@@ -159,9 +179,9 @@ open class PreviewService : Service() {
 
         override fun stopPreview() {
             postToMain("stopPreview") {
-                autoLoadJob?.cancel()
-                isAutoLoading.set(false)
+                cancelAutoLoad()
                 engine.release()
+                previewSurfaceAttached = false
                 lastUrl = null
                 lastUserAgent = null
                 lastReferer = null
@@ -189,6 +209,12 @@ open class PreviewService : Service() {
         override fun getPreviewInfo(): android.os.Bundle = callOnMainThread(android.os.Bundle.EMPTY) {
             android.os.Bundle().apply {
                 putInt("state", previewState)
+                // One cross-process read replaces separate isPlaying()/position() Binder
+                // round-trips in the launcher's health monitor.
+                putBoolean("is_playing", engine.isPlaying())
+                putLong("position", engine.currentPosition())
+                putLong("buffered_position", engine.bufferedPosition())
+                putInt("player_state", engine.playbackState())
                 putString("source_name", currentSourceName)
                 putString("channel_name", currentChannelName)
                 putString("group_name", currentGroupName)
@@ -205,19 +231,20 @@ open class PreviewService : Service() {
             if (callback == null) return
             val token = callback.asBinder()
             synchronized(callbacks) {
-                if (!callbacks.add(callback)) return
+                if (callbacks.containsKey(token)) return
                 val recipient = IBinder.DeathRecipient {
                     synchronized(callbacks) {
-                        callbacks.remove(callback)
+                        callbacks.remove(token)
                         callbackDeathRecipients.remove(token)
                     }
-                    mainHandler.post { if (!hasCallbacks()) scheduleIdleRelease() }
+                    mainHandler.post { if (!hasCallbacks() && !previewSurfaceAttached) scheduleIdleRelease() }
                 }
                 try {
                     token.linkToDeath(recipient, 0)
+                    callbacks[token] = callback
                     callbackDeathRecipients[token] = recipient
+                    mainHandler.post { mainHandler.removeCallbacks(idleReleaseRunnable) }
                 } catch (failure: RemoteException) {
-                    callbacks.remove(callback)
                     log.w("注册预览回调失败：客户端 Binder 已失效")
                 }
             }
@@ -227,11 +254,12 @@ open class PreviewService : Service() {
             if (callback == null) return
             val token = callback.asBinder()
             synchronized(callbacks) {
-                callbacks.remove(callback)
+                callbacks.remove(token)
                 callbackDeathRecipients.remove(token)?.let { recipient ->
                     runCatching { token.unlinkToDeath(recipient, 0) }
                 }
             }
+            mainHandler.post { if (!hasCallbacks() && !previewSurfaceAttached) scheduleIdleRelease() }
         }
     }
 
@@ -255,7 +283,35 @@ open class PreviewService : Service() {
         CrashReporter.mark("PreviewService.onCreate: Binder 预览服务已初始化")
     }
 
-    override fun onBind(intent: Intent?): IBinder = binder
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        startForegroundCompat()
+        mainHandler.post {
+            mainHandler.removeCallbacks(idleReleaseRunnable)
+            if (!restoreEngineAfterIdleRelease()
+                && lastUrl.isNullOrBlank() && previewState == PreviewContract.STATE_IDLE) {
+                notifyStateChanged(PreviewContract.STATE_LOADING)
+                startAutoPlay()
+            }
+        }
+        // The launcher can reconnect after process pressure without requiring the user
+        // to reopen Lemon TV. Android may still recreate this service only while eligible
+        // foreground-service conditions are satisfied.
+        return START_STICKY
+    }
+
+    override fun onBind(intent: Intent?): IBinder {
+        mainHandler.removeCallbacks(idleReleaseRunnable)
+        startForegroundCompat()
+        restoreEngineAfterIdleRelease()
+        return binder
+    }
+
+    override fun onRebind(intent: Intent?) {
+        super.onRebind(intent)
+        mainHandler.removeCallbacks(idleReleaseRunnable)
+        startForegroundCompat()
+        restoreEngineAfterIdleRelease()
+    }
 
     override fun onUnbind(intent: Intent?): Boolean {
         scheduleIdleRelease()
@@ -264,7 +320,7 @@ open class PreviewService : Service() {
 
     override fun onDestroy() {
         mainHandler.removeCallbacksAndMessages(null)
-        autoLoadJob?.cancel()
+        cancelAutoLoad()
         serviceScope.cancel()
         isAutoLoading.set(false)
         if (::engine.isInitialized) engine.release()
@@ -279,9 +335,27 @@ open class PreviewService : Service() {
         super.onDestroy()
     }
 
-    /** Load the active IPTV playlist (including merged sources) and reuse the main player's last good line. */
+    /** Recreate a player if an idle timeout won a race with a new Binder client. */
+    private fun restoreEngineAfterIdleRelease(): Boolean {
+        if (!engineReleasedForIdle) return false
+        engineReleasedForIdle = false
+        val url = lastUrl
+        if (!url.isNullOrBlank()) engine.start(url, lastUserAgent, lastReferer)
+        else startAutoPlay()
+        return true
+    }
+
+    private fun cancelAutoLoad() {
+        autoLoadGeneration++
+        autoLoadJob?.cancel()
+        autoLoadJob = null
+        isAutoLoading.set(false)
+    }
+
+    /** Load the active IPTV playlist and reuse the main player's last known-good line. */
     private fun startAutoPlay() {
         if (!isAutoLoading.compareAndSet(false, true)) return
+        val generation = ++autoLoadGeneration
         autoLoadJob?.cancel()
         autoLoadJob = serviceScope.launch {
             try {
@@ -369,7 +443,7 @@ open class PreviewService : Service() {
                 CrashReporter.record("ERROR", TAG, "自动加载直播源失败", failure)
                 notifyError(-1, failure.message ?: "自动加载直播源失败")
             } finally {
-                isAutoLoading.set(false)
+                if (autoLoadGeneration == generation) isAutoLoading.set(false)
             }
         }
     }
@@ -445,7 +519,7 @@ open class PreviewService : Service() {
 
     private fun notifyError(code: Int, message: String?) {
         setPreviewState(PreviewContract.STATE_ERROR, message ?: "播放失败")
-        val snapshot = synchronized(callbacks) { callbacks.toList() }
+        val snapshot = synchronized(callbacks) { callbacks.values.toList() }
         if (snapshot.isEmpty()) return
         // Callback transactions are synchronous in the compatibility Binder contract.
         // Dispatch them off the player looper so a slow client cannot freeze ExoPlayer.
@@ -462,7 +536,7 @@ open class PreviewService : Service() {
 
     private fun notifyStateChanged(state: Int) {
         setPreviewState(state)
-        val snapshot = synchronized(callbacks) { callbacks.toList() }
+        val snapshot = synchronized(callbacks) { callbacks.values.toList() }
         if (snapshot.isEmpty()) return
         serviceScope.launch {
             snapshot.forEach { callback ->

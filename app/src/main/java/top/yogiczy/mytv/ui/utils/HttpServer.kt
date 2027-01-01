@@ -1,6 +1,9 @@
 package top.yogiczy.mytv.ui.utils
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.os.Build
 import android.widget.Toast
 import com.koushikdutta.async.AsyncServer
 import com.koushikdutta.async.http.body.JSONObjectBody
@@ -27,8 +30,10 @@ import top.yogiczy.mytv.utils.Loggable
 import top.yogiczy.mytv.utils.Logger
 import java.io.File
 import java.net.Inet4Address
+import java.net.InetAddress
 import java.net.NetworkInterface
 import java.net.SocketException
+import java.util.Collections
 
 object HttpServer : Loggable() {
     const val SERVER_PORT = 10481
@@ -489,27 +494,106 @@ object HttpServer : Loggable() {
         }
     }
 
+    /**
+     * 获取当前设备在实际网络上的 IPv4 地址。
+     * 优先读取系统默认/已连接网络的 LinkProperties，不能按 NetworkInterface 的枚举顺序
+     * 取第一个地址，因为 Android 电视可能同时存在 VPN、虚拟网卡、以太网和 Wi-Fi 网卡。
+     */
     private fun getLocalIpAddress(): String {
-        val defaultIp = "0.0.0.0"
+        val context = appContext
+        val connectivityManager = context?.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
 
-        try {
-            val en = NetworkInterface.getNetworkInterfaces()
-            while (en.hasMoreElements()) {
-                val intf = en.nextElement()
-                val enumIpAddr = intf.inetAddresses
-                while (enumIpAddr.hasMoreElements()) {
-                    val inetAddress = enumIpAddr.nextElement()
-                    if (!inetAddress.isLoopbackAddress && inetAddress is Inet4Address) {
-                        return inetAddress.hostAddress ?: defaultIp
+        if (connectivityManager != null) {
+            try {
+                val activeNetwork = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    connectivityManager.activeNetwork
+                } else {
+                    null
+                }
+
+                val networkCandidates = connectivityManager.allNetworks.mapNotNull { network ->
+                    val capabilities = connectivityManager.getNetworkCapabilities(network)
+                        ?: return@mapNotNull null
+
+                    // VPN 虚拟网卡地址通常不能被同一局域网内的手机直接访问。
+                    if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
+                        return@mapNotNull null
+                    }
+
+                    val addresses = connectivityManager.getLinkProperties(network)
+                        ?.linkAddresses
+                        ?.mapNotNull { it.address as? Inet4Address }
+                        ?.filter(::isUsableLocalIpv4)
+                        .orEmpty()
+                    if (addresses.isEmpty()) return@mapNotNull null
+
+                    val isWifiOrEthernet =
+                        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+                    val priority = when {
+                        network == activeNetwork && isWifiOrEthernet -> 0
+                        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> 1
+                        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> 2
+                        network == activeNetwork -> 3
+                        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> 4
+                        else -> 5
+                    }
+                    priority to addresses
+                }.sortedBy { it.first }
+
+                networkCandidates.firstOrNull()?.second
+                    ?.sortedByDescending { it.isSiteLocalAddress }
+                    ?.firstOrNull()
+                    ?.hostAddress
+                    ?.let { return it }
+            } catch (ex: Exception) {
+                // 某些精简电视 ROM 的 ConnectivityManager 实现不完整，继续使用网卡回退方案。
+                log.w("通过 ConnectivityManager 获取本机 IP 失败：${ex.message}")
+            }
+        }
+
+        return try {
+            val interfaces = NetworkInterface.getNetworkInterfaces()
+                ?.let { Collections.list(it) }
+                .orEmpty()
+                .filter { intf ->
+                    runCatching { intf.isUp && !intf.isLoopback }.getOrDefault(false) &&
+                        !intf.name.startsWith("tun", ignoreCase = true) &&
+                        !intf.name.startsWith("ppp", ignoreCase = true) &&
+                        !intf.name.startsWith("wg", ignoreCase = true) &&
+                        !intf.name.startsWith("tap", ignoreCase = true) &&
+                        !intf.name.startsWith("ipsec", ignoreCase = true) &&
+                        !intf.name.startsWith("utun", ignoreCase = true)
+                }
+                .sortedBy { intf ->
+                    when {
+                        intf.name.startsWith("wlan", ignoreCase = true) ||
+                            intf.name.startsWith("wifi", ignoreCase = true) -> 0
+                        intf.name.startsWith("eth", ignoreCase = true) ||
+                            intf.name.startsWith("en", ignoreCase = true) -> 1
+                        else -> 2
                     }
                 }
-            }
-            return defaultIp
+
+            interfaces.asSequence()
+                .flatMap { Collections.list(it.inetAddresses).asSequence() }
+                .filterIsInstance<Inet4Address>()
+                .filter(::isUsableLocalIpv4)
+                .sortedByDescending { it.isSiteLocalAddress }
+                .firstOrNull()
+                ?.hostAddress
+                ?: "0.0.0.0"
         } catch (ex: SocketException) {
-            log.e("IP Address: ${ex.message}", ex)
-            return defaultIp
+            log.e("获取本机 IPv4 地址失败：${ex.message}", ex)
+            "0.0.0.0"
         }
     }
+
+    private fun isUsableLocalIpv4(address: InetAddress): Boolean =
+        !address.isAnyLocalAddress &&
+            !address.isLoopbackAddress &&
+            !address.isLinkLocalAddress &&
+            !address.isMulticastAddress
 }
 
 @Serializable

@@ -8,6 +8,7 @@ object PreviewContract {
     const val ACTION_PREVIEW_SERVICE = "com.tv.player.action.PREVIEW_SERVICE"
     const val ACTION_PREVIEW_PLAYER = "com.tv.player.action.PREVIEW_PLAYER"
     const val EXTRA_URL = "url"
+    const val EXTRA_BOOTSTRAP_RETURN = "com.tv.player.extra.BOOTSTRAP_RETURN"
 
     const val SERVICE_PACKAGE = "com.lemoniptv.lite"
     const val SERVICE_CLASS = "top.yogiczy.mytv.preview.PreviewService"

@@ -2,6 +2,8 @@ package top.yogiczy.mytv.preview
 
 import android.content.ComponentName
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import android.content.ServiceConnection
 import android.os.Bundle
 import android.os.IBinder
@@ -20,6 +22,9 @@ open class PreviewPlayerActivity : ComponentActivity(), SurfaceHolder.Callback {
     private var serviceBound = false
     private var url: String = ""
     private var lastRequestedUrl: String? = null
+    private var bootBootstrapMode = false
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val returnToLauncherRunnable = Runnable { returnToLauncher() }
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, binder: IBinder) {
@@ -44,6 +49,12 @@ open class PreviewPlayerActivity : ComponentActivity(), SurfaceHolder.Callback {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         url = intent.getStringExtra(PreviewContract.EXTRA_URL).orEmpty()
+        bootBootstrapMode = intent.getBooleanExtra(PreviewContract.EXTRA_BOOTSTRAP_RETURN, false)
+        if (bootBootstrapMode) {
+            // This is a one-shot boot recovery entry: give the companion process and
+            // decoder a short head start, then put the launcher back on top.
+            mainHandler.postDelayed(returnToLauncherRunnable, 2_600L)
+        }
 
         surfaceView = SurfaceView(this).apply {
             transitionName = "preview_surface"
@@ -81,6 +92,11 @@ open class PreviewPlayerActivity : ComponentActivity(), SurfaceHolder.Callback {
         val nextUrl = intent.getStringExtra(PreviewContract.EXTRA_URL).orEmpty()
         val changed = nextUrl != url
         url = nextUrl
+        bootBootstrapMode = intent.getBooleanExtra(PreviewContract.EXTRA_BOOTSTRAP_RETURN, bootBootstrapMode)
+        if (bootBootstrapMode) {
+            mainHandler.removeCallbacks(returnToLauncherRunnable)
+            mainHandler.postDelayed(returnToLauncherRunnable, 2_600L)
+        }
         if (changed) attachSurface(forceRestart = true) else attachSurface()
     }
 
@@ -99,14 +115,14 @@ open class PreviewPlayerActivity : ComponentActivity(), SurfaceHolder.Callback {
                     boundService.startPreview(url)
                     lastRequestedUrl = url
                 }
+                url.isBlank() -> {
+                    // Resume is idempotent: if the Service is already resolving the boot
+                    // playlist, it will keep that job instead of cancelling/restarting it.
+                    boundService.resumePreview()
+                }
                 !boundService.isPlaying() -> {
-                    if (url.isNotBlank()) {
-                        boundService.startPreview(url)
-                        lastRequestedUrl = url
-                    } else {
-                        // Empty URL means: use the current IPTV source and last channel.
-                        boundService.startPreview(null)
-                    }
+                    boundService.startPreview(url)
+                    lastRequestedUrl = url
                 }
                 else -> boundService.resumePreview()
             }
@@ -119,8 +135,12 @@ open class PreviewPlayerActivity : ComponentActivity(), SurfaceHolder.Callback {
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
-        runCatching { service?.setSurface(null) }
-            .onFailure { CrashReporter.record("WARN", "PreviewPlayerActivity", "解绑预览 Surface 失败", it) }
+        // During the boot hand-off the launcher may already have attached its own
+        // Surface. A late callback from this temporary Activity must not detach it.
+        if (!bootBootstrapMode) {
+            runCatching { service?.setSurface(null) }
+                .onFailure { CrashReporter.record("WARN", "PreviewPlayerActivity", "解绑预览 Surface 失败", it) }
+        }
     }
 
     override fun onResume() {
@@ -129,14 +149,31 @@ open class PreviewPlayerActivity : ComponentActivity(), SurfaceHolder.Callback {
             .onFailure { CrashReporter.record("WARN", "PreviewPlayerActivity", "恢复预览播放失败", it) }
     }
 
+    private fun returnToLauncher() {
+        if (!bootBootstrapMode || isFinishing) return
+        val launcherIntent = Intent().apply {
+            component = ComponentName("com.lemonlnch", "com.LemonLnch.ui.MainActivity")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
+        runCatching { startActivity(launcherIntent) }
+            .onFailure { CrashReporter.record("WARN", "PreviewPlayerActivity", "开机预热后返回桌面失败", it) }
+    }
+
     override fun onPause() {
-        runCatching { service?.pausePreview() }
-            .onFailure { CrashReporter.record("WARN", "PreviewPlayerActivity", "暂停预览播放失败", it) }
+        // Keep the warm-up stream alive while the launcher is brought back to the
+        // foreground. The launcher immediately replaces this Activity's Surface.
+        if (!bootBootstrapMode) {
+            runCatching { service?.pausePreview() }
+                .onFailure { CrashReporter.record("WARN", "PreviewPlayerActivity", "暂停预览播放失败", it) }
+        }
         super.onPause()
     }
 
     override fun onDestroy() {
-        runCatching { service?.setSurface(null) }
+        mainHandler.removeCallbacksAndMessages(null)
+        // In bootstrap mode the launcher owns the preview by now. Do not clear the
+        // shared service Surface while this temporary Activity is being destroyed.
+        if (!bootBootstrapMode) runCatching { service?.setSurface(null) }
         if (serviceBound) {
             runCatching { unbindService(connection) }
                 .onFailure { CrashReporter.record("WARN", "PreviewPlayerActivity", "解除预览服务绑定失败", it) }

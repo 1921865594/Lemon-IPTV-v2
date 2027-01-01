@@ -72,8 +72,6 @@ fun LeanbackSettingsCategoryMore(
 @Composable
 private fun LeanbackSettingsMorePreview() {
     LeanbackTheme {
-        LeanbackSettingsCategoryMore(
-            serverUrl = "http://127.0.0.1:10481",
-        )
+        LeanbackSettingsCategoryMore()
     }
 }

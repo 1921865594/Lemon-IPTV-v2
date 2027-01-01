@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,11 +24,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Button
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.coroutines.delay
 import kotlinx.collections.immutable.persistentListOf
 import top.yogiczy.mytv.data.entities.Epg
 import top.yogiczy.mytv.data.entities.EpgList
@@ -181,6 +184,20 @@ private fun LeanbackClassicPanelScreenContent(
     var reorderingGroupName by remember { mutableStateOf<String?>(null) }
     var pendingOrderList by remember { mutableStateOf<List<Iptv>>(emptyList()) }
     var hideCategoryCandidate by remember { mutableStateOf<IptvGroup?>(null) }
+    var hideCategoryDialogInputEnabled by remember { mutableStateOf(false) }
+    val hideCategoryConfirmFocusRequester = remember { FocusRequester() }
+
+    // 长按分类触发弹窗时，遥控器当前按键仍可能处于按下/抬起阶段。
+    // 弹窗出现后的第一秒屏蔽全部遥控输入，避免同一次长按的抬起事件误触“取消”。
+    LaunchedEffect(hideCategoryCandidate?.name) {
+        hideCategoryDialogInputEnabled = false
+        if (hideCategoryCandidate != null) {
+            delay(1_000)
+            hideCategoryDialogInputEnabled = true
+            androidx.compose.runtime.withFrameNanos { }
+            runCatching { hideCategoryConfirmFocusRequester.requestFocus() }
+        }
+    }
 
     LaunchedEffect(iptvGroupList, focusCategoryAfterMove) {
         val targetName = focusCategoryAfterMove
@@ -356,25 +373,44 @@ private fun LeanbackClassicPanelScreenContent(
 
     hideCategoryCandidate?.let { candidate ->
         AlertDialog(
-            onDismissRequest = { hideCategoryCandidate = null },
+            modifier = Modifier.onPreviewKeyEvent { !hideCategoryDialogInputEnabled },
+            onDismissRequest = {
+                if (hideCategoryDialogInputEnabled) hideCategoryCandidate = null
+            },
             title = { Text("隐藏频道分类") },
             text = {
                 Text("确定隐藏“${candidate.name}”分类吗？隐藏后该分类不会在频道列表显示，播放时也会跳过其中的频道。可在设置 > 界面 > 频道分类管理中恢复。")
             },
             confirmButton = {
-                TextButton(
-                    onClick = {
-                        val hidden = onIptvCategoryHide(candidate.name)
-                        hideCategoryCandidate = null
-                        LeanbackToastState.I.showToast(
-                            if (hidden) "已隐藏分类：${candidate.name}" else "至少保留一个可播放分类"
-                        )
-                        onUserAction()
-                    }
-                ) { Text("确认隐藏") }
+                Button(
+                    onClick = {},
+                    enabled = hideCategoryDialogInputEnabled,
+                    modifier = Modifier
+                        .focusRequester(hideCategoryConfirmFocusRequester)
+                        .handleLeanbackKeyEvents(
+                            onSelect = {
+                                if (hideCategoryDialogInputEnabled) {
+                                    val hidden = onIptvCategoryHide(candidate.name)
+                                    hideCategoryCandidate = null
+                                    LeanbackToastState.I.showToast(
+                                        if (hidden) "已隐藏分类：${candidate.name}" else "至少保留一个可播放分类"
+                                    )
+                                    onUserAction()
+                                }
+                            }
+                        ),
+                ) { androidx.tv.material3.Text("确认隐藏") }
             },
             dismissButton = {
-                TextButton(onClick = { hideCategoryCandidate = null }) { Text("取消") }
+                Button(
+                    onClick = {},
+                    enabled = hideCategoryDialogInputEnabled,
+                    modifier = Modifier.handleLeanbackKeyEvents(
+                        onSelect = {
+                            if (hideCategoryDialogInputEnabled) hideCategoryCandidate = null
+                        }
+                    ),
+                ) { androidx.tv.material3.Text("取消") }
             },
         )
     }
